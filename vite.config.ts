@@ -36,7 +36,7 @@ function preserveOriginalAssetsPlugin(): Plugin {
 }
 
 export default defineConfig({
-  base: './',
+  base: '/Azathan-RPG/',
   plugins: [preserveOriginalAssetsPlugin()],
   build: {
     outDir: 'dist',
