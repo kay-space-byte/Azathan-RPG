@@ -1,0 +1,541 @@
+/* ==========================================================================
+   PAINÉIS, CARDS & SUPERFÍCIES
+   ========================================================================== */
+.az-card {
+  background: var(--az-bg-surface);
+  border: 1px solid var(--az-border-subtle);
+  border-radius: var(--az-radius-md);
+  padding: var(--az-space-5);
+  box-shadow: var(--az-shadow-panel);
+}
+
+.az-card--elevated {
+  background: var(--az-bg-elevated);
+  border-color: var(--az-border-default);
+}
+
+.az-card--gold-accent {
+  border-top: 2px solid var(--az-gold-primary);
+}
+
+.az-card--blue-accent {
+  border-top: 2px solid var(--az-blue-luminous);
+}
+
+.az-card--violet-accent {
+  border-top: 2px solid var(--az-violet-luminous);
+}
+
+/* ==========================================================================
+   HERO EDITORIAL (Portal Institucional)
+   ========================================================================== */
+.az-editorial-hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--az-radius-lg);
+  border: 1px solid var(--az-gold-border);
+  background:
+    radial-gradient(circle at 82% 28%, rgba(36, 97, 138, 0.28), transparent 48%),
+    radial-gradient(circle at 88% 72%, rgba(99, 33, 141, 0.22), transparent 45%),
+    linear-gradient(145deg, #161920 0%, #101114 100%);
+  padding: clamp(1.5rem, 4vw, 3rem);
+  box-shadow: var(--az-shadow-elevated);
+}
+
+.az-editorial-hero-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(220px, 0.65fr);
+  gap: var(--az-space-6);
+  align-items: center;
+}
+
+.az-editorial-title {
+  font-size: var(--az-text-3xl);
+  margin-bottom: var(--az-space-3);
+}
+
+.az-editorial-lead {
+  font-size: 1.05rem;
+  color: var(--az-text-secondary);
+  max-width: 60ch;
+  margin-bottom: var(--az-space-5);
+}
+
+.az-emblem-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--az-space-3);
+  padding: var(--az-space-4);
+  border-radius: var(--az-radius-md);
+  background: rgba(16, 17, 20, 0.55);
+  border: 1px solid var(--az-border-subtle);
+}
+
+.az-emblem-caption {
+  font-family: var(--az-font-display);
+  font-size: var(--az-text-xs);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--az-gold-primary);
+  text-align: center;
+}
+
+.az-feature-showcase {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(220px, 0.85fr);
+  gap: var(--az-space-5);
+  align-items: stretch;
+}
+
+.az-showcase-artwork {
+  position: relative;
+  min-height: 210px;
+  border-radius: var(--az-radius-md);
+  border: 1px solid var(--az-gold-border);
+  overflow: hidden;
+  background-color: var(--az-bg-inset);
+  background-size: cover;
+  background-position: center;
+}
+
+.az-showcase-artwork::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(16, 17, 20, 0.15) 0%, rgba(16, 17, 20, 0.82) 100%);
+}
+
+.az-showcase-artwork-label {
+  position: absolute;
+  left: var(--az-space-4);
+  right: var(--az-space-4);
+  bottom: var(--az-space-3);
+  z-index: 1;
+  font-family: var(--az-font-display);
+  font-size: var(--az-text-sm);
+  color: var(--az-gold-light);
+}
+
+@media (max-width: 820px) {
+  .az-editorial-hero-grid,
+  .az-feature-showcase {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ==========================================================================
+   DIVISORES & CABEÇALHOS DE SEÇÃO
+   ========================================================================== */
+.az-section-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--az-space-3);
+  padding-bottom: var(--az-space-3);
+  border-bottom: 1px solid var(--az-border-subtle);
+  margin-bottom: var(--az-space-4);
+}
+
+.az-section-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--az-space-2);
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--az-gold-primary);
+  margin-bottom: var(--az-space-1);
+}
+
+.az-divider {
+  border: 0;
+  height: 1px;
+  margin: var(--az-space-4) 0;
+  background: var(--az-border-subtle);
+}
+
+.az-divider--gold {
+  background: linear-gradient(90deg, var(--az-gold-border), transparent);
+}
+
+/* ==========================================================================
+   BOTÕES
+   ========================================================================== */
+.az-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--az-space-3);
+}
+
+.az-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--az-space-2);
+  padding: 0.55rem 1rem;
+  border-radius: var(--az-radius-sm);
+  border: 1px solid transparent;
+  font-size: var(--az-text-sm);
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.az-btn:hover {
+  text-decoration: none;
+}
+
+.az-btn--sm {
+  padding: 0.38rem 0.72rem;
+  font-size: var(--az-text-xs);
+}
+
+.az-btn--primary {
+  background: var(--az-blue-ocean);
+  border-color: var(--az-blue-luminous);
+  color: #ffffff;
+}
+
+.az-btn--primary:hover {
+  background: var(--az-blue-luminous);
+  color: #0b1015;
+}
+
+.az-btn--gold {
+  background: var(--az-gold-subtle);
+  border-color: var(--az-gold-border);
+  color: var(--az-gold-light);
+}
+
+.az-btn--gold:hover {
+  background: rgba(213, 164, 67, 0.22);
+  border-color: var(--az-gold-primary);
+  color: #fff6dc;
+}
+
+.az-btn--arcane {
+  background: var(--az-violet-subtle);
+  border-color: var(--az-violet-border);
+  color: var(--az-text-violet);
+}
+
+.az-btn--arcane:hover {
+  background: rgba(150, 59, 196, 0.28);
+  color: #f4e6ff;
+}
+
+.az-btn--secondary {
+  background: var(--az-bg-elevated);
+  border-color: var(--az-border-default);
+  color: var(--az-text-primary);
+}
+
+.az-btn--secondary:hover {
+  background: var(--az-bg-hover);
+  border-color: var(--az-blue-border);
+}
+
+.az-btn--ghost {
+  background: transparent;
+  color: var(--az-text-secondary);
+}
+
+.az-btn--ghost:hover {
+  background: var(--az-bg-hover);
+  color: var(--az-text-primary);
+}
+
+/* ==========================================================================
+   NAVEGAÇÃO (Topbar, Sidebar, Tabs)
+   ========================================================================== */
+.az-nav-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--az-space-2);
+  padding: 0.45rem 0.78rem;
+  border-radius: var(--az-radius-sm);
+  border: 1px solid transparent;
+  font-size: var(--az-text-sm);
+  font-weight: 500;
+  color: var(--az-text-secondary);
+  text-decoration: none;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.az-nav-item:hover {
+  background: var(--az-bg-elevated);
+  color: var(--az-text-primary);
+  text-decoration: none;
+}
+
+.az-nav-item.is-active {
+  background: var(--az-blue-subtle);
+  border-color: var(--az-blue-border);
+  color: var(--az-text-primary);
+}
+
+.az-sidebar-link {
+  display: flex;
+  align-items: center;
+  gap: var(--az-space-2);
+  width: 100%;
+  padding: 0.52rem 0.75rem;
+  border-radius: var(--az-radius-sm);
+  border: 1px solid transparent;
+  font-size: var(--az-text-sm);
+  font-weight: 500;
+  color: var(--az-text-secondary);
+  text-decoration: none;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.az-sidebar-link:hover {
+  background: var(--az-bg-hover);
+  color: var(--az-text-primary);
+  text-decoration: none;
+}
+
+.az-sidebar-link.is-active {
+  background: var(--az-blue-subtle);
+  border-color: var(--az-blue-border);
+  color: var(--az-text-primary);
+  box-shadow: inset 3px 0 0 var(--az-gold-primary);
+}
+
+.az-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--az-space-2);
+  border-bottom: 1px solid var(--az-border-subtle);
+  padding-bottom: var(--az-space-2);
+  margin-bottom: var(--az-space-4);
+}
+
+.az-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--az-space-2);
+  padding: 0.42rem 0.85rem;
+  border-radius: var(--az-radius-sm);
+  border: 1px solid transparent;
+  font-size: var(--az-text-sm);
+  font-weight: 600;
+  color: var(--az-text-secondary);
+  cursor: pointer;
+}
+
+.az-tab:hover {
+  background: var(--az-bg-elevated);
+  color: var(--az-text-primary);
+}
+
+.az-tab.is-active {
+  background: var(--az-blue-subtle);
+  border-color: var(--az-blue-border);
+  color: var(--az-text-blue);
+}
+
+/* ==========================================================================
+   BADGES & TAGS
+   ========================================================================== */
+.az-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--az-space-2);
+  margin-bottom: var(--az-space-2);
+}
+
+.az-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.16rem 0.58rem;
+  border-radius: var(--az-radius-pill);
+  border: 1px solid var(--az-border-default);
+  background: var(--az-bg-inset);
+  color: var(--az-text-secondary);
+  font-size: var(--az-text-xs);
+  font-weight: 600;
+}
+
+.az-badge--blue {
+  background: var(--az-blue-subtle);
+  border-color: var(--az-blue-border);
+  color: var(--az-text-blue);
+}
+
+.az-badge--gold {
+  background: var(--az-gold-subtle);
+  border-color: var(--az-gold-border);
+  color: var(--az-text-gold);
+}
+
+.az-badge--violet {
+  background: var(--az-violet-subtle);
+  border-color: var(--az-violet-border);
+  color: var(--az-text-violet);
+}
+
+.az-badge--success {
+  background: var(--az-status-success-bg);
+  border-color: rgba(56, 168, 124, 0.4);
+  color: #7ee2b8;
+}
+
+.az-badge--caution {
+  background: var(--az-status-caution-bg);
+  border-color: rgba(214, 133, 73, 0.45);
+  color: #f4b282;
+}
+
+/* ==========================================================================
+   FORMULÁRIOS, LISTAS, BANNERS & TABELAS
+   ========================================================================== */
+.az-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--az-space-3);
+}
+
+.az-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.az-field label {
+  font-size: var(--az-text-xs);
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  color: var(--az-text-secondary);
+}
+
+.az-input,
+.az-select,
+.az-textarea {
+  width: 100%;
+  padding: 0.52rem 0.72rem;
+  border-radius: var(--az-radius-sm);
+  border: 1px solid var(--az-border-default);
+  background: var(--az-bg-inset);
+  color: var(--az-text-primary);
+  font-size: var(--az-text-sm);
+  transition: border-color 0.15s ease;
+}
+
+.az-input:hover,
+.az-select:hover,
+.az-textarea:hover {
+  border-color: var(--az-blue-border);
+}
+
+.az-textarea {
+  min-height: 96px;
+  resize: vertical;
+}
+
+.az-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--az-space-3);
+  padding: var(--az-space-3) var(--az-space-4);
+  border-radius: var(--az-radius-md);
+  border: 1px solid var(--az-blue-border);
+  background: linear-gradient(90deg, rgba(23, 59, 89, 0.35), rgba(25, 28, 34, 0.92));
+  font-size: var(--az-text-sm);
+}
+
+.az-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--az-space-3);
+}
+
+.az-list-item {
+  padding: var(--az-space-3) var(--az-space-4);
+  border-radius: var(--az-radius-sm);
+  border: 1px solid var(--az-border-subtle);
+  background: var(--az-bg-inset);
+}
+
+.az-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.az-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--az-text-sm);
+}
+
+.az-table th,
+.az-table td {
+  text-align: left;
+  padding: 0.65rem 0.75rem;
+  border-bottom: 1px solid var(--az-border-subtle);
+}
+
+.az-table th {
+  font-size: var(--az-text-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--az-text-muted);
+}
+
+/* ==========================================================================
+   MODAIS
+   ========================================================================== */
+.az-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--az-space-4);
+  background: var(--az-bg-backdrop);
+  backdrop-filter: blur(4px);
+}
+
+.az-modal {
+  width: min(680px, 100%);
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--az-bg-surface);
+  border: 1px solid var(--az-gold-border);
+  border-radius: var(--az-radius-lg);
+  box-shadow: var(--az-shadow-elevated);
+  overflow: hidden;
+}
+
+.az-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--az-space-3);
+  padding: var(--az-space-4) var(--az-space-5);
+  background: var(--az-bg-elevated);
+  border-bottom: 1px solid var(--az-border-subtle);
+}
+
+.az-modal-body {
+  padding: var(--az-space-5);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--az-space-4);
+}

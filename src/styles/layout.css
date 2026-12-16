@@ -1,0 +1,226 @@
+.az-shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ==========================================================================
+   TOPBAR GLOBAL (Compartilhada entre Institucional e Portal)
+   ========================================================================== */
+.az-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  min-height: var(--az-topbar-height);
+  background: rgba(16, 17, 20, 0.92);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--az-border-subtle);
+}
+
+.az-topbar::after {
+  content: '';
+  display: block;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(213, 164, 67, 0.38) 25%,
+    rgba(71, 141, 181, 0.38) 75%,
+    transparent
+  );
+}
+
+.az-topbar-inner {
+  max-width: var(--az-max-width);
+  margin: 0 auto;
+  padding: var(--az-space-3) var(--az-space-4);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--az-space-4);
+}
+
+.az-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--az-space-3);
+  color: var(--az-text-primary);
+  font-family: var(--az-font-display);
+  font-size: 1.08rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-decoration: none;
+  flex-shrink: 0;
+}
+
+.az-brand:hover {
+  color: var(--az-gold-light);
+  text-decoration: none;
+}
+
+.az-brand-sub {
+  display: block;
+  font-family: var(--az-font-sans);
+  font-size: 0.68rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--az-gold-primary);
+}
+
+.az-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--az-space-1);
+}
+
+/* ==========================================================================
+   CONTAINERS PRINCIPAIS
+   ========================================================================== */
+.az-main {
+  flex: 1;
+  width: 100%;
+  max-width: var(--az-max-width);
+  margin: 0 auto;
+  padding: var(--az-space-6) var(--az-space-4) var(--az-space-10);
+}
+
+.az-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--az-space-5);
+}
+
+.az-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: var(--az-space-4);
+}
+
+.az-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--az-space-4);
+}
+
+.az-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--az-space-4);
+}
+
+/* ==========================================================================
+   PORTAL DO JOGADOR — RPG DASHBOARD SHELL
+   ========================================================================== */
+.az-portal-shell {
+  display: grid;
+  grid-template-columns: var(--az-sidebar-width) minmax(0, 1fr);
+  gap: var(--az-space-5);
+  align-items: start;
+}
+
+.az-sidebar {
+  position: sticky;
+  top: calc(var(--az-topbar-height) + var(--az-space-4));
+  background: var(--az-bg-surface);
+  border: 1px solid var(--az-border-subtle);
+  border-radius: var(--az-radius-md);
+  padding: var(--az-space-4);
+  box-shadow: var(--az-shadow-panel);
+  display: flex;
+  flex-direction: column;
+  gap: var(--az-space-4);
+}
+
+.az-sidebar-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--az-space-1);
+}
+
+.az-sidebar-label {
+  padding: 0 var(--az-space-3) var(--az-space-1);
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: var(--az-text-muted);
+}
+
+.az-portal-body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--az-space-4);
+}
+
+.az-mobile-drawer-trigger {
+  display: none;
+}
+
+/* ==========================================================================
+   FOOTER
+   ========================================================================== */
+.az-footer {
+  border-top: 1px solid var(--az-border-subtle);
+  background: rgba(16, 17, 20, 0.7);
+  padding: var(--az-space-4);
+  text-align: center;
+  font-size: var(--az-text-xs);
+  color: var(--az-text-muted);
+}
+
+/* ==========================================================================
+   RESPONSIVIDADE (Tablet e Mobile)
+   ========================================================================== */
+@media (max-width: 980px) {
+  .az-grid-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .az-portal-shell {
+    grid-template-columns: 1fr;
+  }
+
+  .az-mobile-drawer-trigger {
+    display: inline-flex;
+  }
+
+  .az-sidebar {
+    display: none;
+    position: fixed;
+    inset: var(--az-topbar-height) auto 0 0;
+    width: min(300px, 85vw);
+    z-index: 45;
+    border-radius: 0;
+    border-right: 1px solid var(--az-gold-border);
+    overflow-y: auto;
+  }
+
+  .az-sidebar.is-open {
+    display: flex;
+  }
+
+  .az-drawer-backdrop {
+    position: fixed;
+    inset: var(--az-topbar-height) 0 0 0;
+    background: var(--az-bg-backdrop);
+    z-index: 40;
+  }
+}
+
+@media (max-width: 680px) {
+  .az-topbar-inner {
+    padding: var(--az-space-2) var(--az-space-3);
+  }
+
+  .az-main {
+    padding: var(--az-space-4) var(--az-space-3) var(--az-space-8);
+  }
+
+  .az-grid-2,
+  .az-grid-3 {
+    grid-template-columns: 1fr;
+  }
+}

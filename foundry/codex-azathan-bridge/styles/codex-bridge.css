@@ -1,0 +1,6 @@
+/* Estilos escopados para futuras interfaces do Codex no Foundry VTT V13 */
+.codex-azathan-bridge-panel {
+  border: 1px solid #5b3c91;
+  border-radius: 6px;
+  padding: 0.75rem;
+}

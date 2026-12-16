@@ -1,0 +1,18 @@
+{
+  "CODEX_AZATHAN": {
+    "ModuleTitle": "Codex de Azathan — Bridge",
+    "Settings": {
+      "CampaignId": {
+        "Name": "ID da Campanha no Portal",
+        "Hint": "Vincula este mundo do Foundry V13 a uma única campanha do Codex."
+      },
+      "PrimaryAuthority": {
+        "Name": "Autoridade Principal",
+        "Hint": "O Portal mantém a autoridade principal dos personagens; o Foundry atua como espelho tático."
+      }
+    },
+    "Status": {
+      "PreparedOnly": "Estrutura de ponte carregada em modo de preparação (sem sincronização ativa no MVP)."
+    }
+  }
+}

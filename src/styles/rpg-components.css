@@ -1,0 +1,142 @@
+/* ==========================================================================
+   COMPONENTES ESPECÍFICOS DE RPG (Dashboard & Fichas)
+   ========================================================================== */
+
+.az-rpg-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: var(--az-space-1);
+}
+
+.az-rpg-kpi-value {
+  font-family: var(--az-font-display);
+  font-size: 1.85rem;
+  font-weight: 700;
+  color: var(--az-gold-light);
+  line-height: 1.1;
+}
+
+.az-rpg-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+  gap: var(--az-space-2);
+}
+
+.az-rpg-stat-cell {
+  padding: var(--az-space-2) var(--az-space-3);
+  border-radius: var(--az-radius-sm);
+  border: 1px solid var(--az-border-subtle);
+  background: var(--az-bg-inset);
+}
+
+.az-rpg-stat-label {
+  display: block;
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--az-text-muted);
+}
+
+.az-rpg-stat-value {
+  font-size: var(--az-text-sm);
+  font-weight: 600;
+  color: var(--az-text-primary);
+}
+
+/* Barra de recurso / progresso / medidor arcano */
+.az-resource-meter {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.az-resource-track {
+  width: 100%;
+  height: 7px;
+  border-radius: var(--az-radius-pill);
+  background: var(--az-bg-inset);
+  border: 1px solid var(--az-border-subtle);
+  overflow: hidden;
+}
+
+.az-resource-fill {
+  height: 100%;
+  border-radius: var(--az-radius-pill);
+  background: var(--az-blue-luminous);
+}
+
+.az-resource-fill--arcane {
+  background: linear-gradient(90deg, var(--az-violet-arcane), var(--az-violet-luminous));
+}
+
+.az-resource-fill--gold {
+  background: linear-gradient(90deg, var(--az-gold-antique), var(--az-gold-primary));
+}
+
+/* Card de personagem compacto para consulta em mesa */
+.az-character-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--az-space-3);
+  border-left: 3px solid var(--az-blue-luminous);
+}
+
+.az-character-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--az-space-3);
+}
+
+.az-level-crest {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 52px;
+  padding: 0.35rem 0.5rem;
+  border-radius: var(--az-radius-sm);
+  border: 1px solid var(--az-gold-border);
+  background: var(--az-gold-subtle);
+  font-family: var(--az-font-display);
+  line-height: 1.1;
+}
+
+.az-level-crest span {
+  font-size: 0.62rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--az-gold-primary);
+}
+
+.az-level-crest strong {
+  font-size: 1.05rem;
+  color: var(--az-gold-light);
+}
+
+/* Linha de entidade (NPCs, Missões, Sessões, Mapas) */
+.az-entity-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--az-space-3);
+  padding: var(--az-space-3) var(--az-space-4);
+  border-radius: var(--az-radius-sm);
+  border: 1px solid var(--az-border-subtle);
+  background: var(--az-bg-inset);
+}
+
+.az-audio-box {
+  margin-top: var(--az-space-2);
+  padding: var(--az-space-2);
+  border-radius: var(--az-radius-sm);
+  background: var(--az-bg-surface);
+  border: 1px solid var(--az-border-subtle);
+}
+
+.az-audio-box audio {
+  width: 100%;
+  height: 36px;
+}

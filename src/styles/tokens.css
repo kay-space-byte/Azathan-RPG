@@ -1,0 +1,91 @@
+:root {
+  /* ==========================================================================
+     CODEX DE AZATHAN — DESIGN TOKENS
+     Referência cromática: SIMBOLO DE AZATHAN (Grafite, Azul Oceânico, Ouro, Violeta)
+     Conceito: Dark Fantasy Moderno + RPG Dashboard
+     ========================================================================== */
+
+  /* 1. Superfícies & Profundidade (Grafite / Obsidiana) */
+  --az-bg-canvas: #101114;
+  --az-bg-surface: #191c22;
+  --az-bg-elevated: #21252d;
+  --az-bg-inset: #13151a;
+  --az-bg-hover: #272c36;
+  --az-bg-backdrop: rgba(10, 11, 14, 0.78);
+
+  /* 2. Azul Oceânico (Identidade Principal e Navegação) */
+  --az-blue-deep: #173b59;
+  --az-blue-ocean: #24618a;
+  --az-blue-luminous: #478db5;
+  --az-blue-subtle: rgba(36, 97, 138, 0.18);
+  --az-blue-border: rgba(71, 141, 181, 0.42);
+
+  /* 3. Dourado Envelhecido (Destaques, Divisores e Elementos Importantes) */
+  --az-gold-antique: #a66b2e;
+  --az-gold-primary: #d5a443;
+  --az-gold-light: #f3d17b;
+  --az-gold-subtle: rgba(213, 164, 67, 0.13);
+  --az-gold-border: rgba(213, 164, 67, 0.36);
+
+  /* 4. Violeta Arcano (Magia, Recursos Especiais e Indicadores Pontuais) */
+  --az-violet-arcane: #63218d;
+  --az-violet-luminous: #963bc4;
+  --az-violet-subtle: rgba(99, 33, 141, 0.22);
+  --az-violet-border: rgba(150, 59, 196, 0.44);
+
+  /* 5. Tipografia & Contraste */
+  --az-text-primary: #eceae4;
+  --az-text-secondary: #b4b9c5;
+  --az-text-muted: #848b99;
+  --az-text-gold: #f3d17b;
+  --az-text-blue: #8cc4e4;
+  --az-text-violet: #d094f0;
+
+  /* 6. Bordas & Estados Semânticos (sem vermelho vinho dominante) */
+  --az-border-subtle: rgba(180, 185, 197, 0.11);
+  --az-border-default: rgba(180, 185, 197, 0.2);
+  --az-status-success: #38a87c;
+  --az-status-success-bg: rgba(56, 168, 124, 0.14);
+  --az-status-warning: #d5a443;
+  --az-status-warning-bg: rgba(213, 164, 67, 0.14);
+  --az-status-info: #478db5;
+  --az-status-info-bg: rgba(71, 141, 181, 0.15);
+  --az-status-caution: #d68549;
+  --az-status-caution-bg: rgba(214, 133, 73, 0.15);
+
+  /* 7. Tipografia */
+  --az-font-display: 'Cinzel', 'Palatino Linotype', 'Book Antiqua', Georgia, serif;
+  --az-font-sans: 'Inter', 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --az-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --az-text-xs: 0.75rem;
+  --az-text-sm: 0.875rem;
+  --az-text-base: 0.95rem;
+  --az-text-lg: 1.125rem;
+  --az-text-xl: 1.375rem;
+  --az-text-2xl: 1.75rem;
+  --az-text-3xl: clamp(1.9rem, 3.6vw, 2.75rem);
+
+  /* 8. Espaçamentos, Raios e Sombras */
+  --az-space-1: 0.25rem;
+  --az-space-2: 0.5rem;
+  --az-space-3: 0.75rem;
+  --az-space-4: 1rem;
+  --az-space-5: 1.25rem;
+  --az-space-6: 1.5rem;
+  --az-space-8: 2rem;
+  --az-space-10: 2.5rem;
+
+  --az-radius-sm: 6px;
+  --az-radius-md: 10px;
+  --az-radius-lg: 14px;
+  --az-radius-pill: 999px;
+
+  --az-shadow-panel: 0 10px 28px rgba(0, 0, 0, 0.38);
+  --az-shadow-elevated: 0 18px 44px rgba(0, 0, 0, 0.55);
+  --az-shadow-focus: 0 0 0 2px var(--az-bg-canvas), 0 0 0 4px var(--az-blue-luminous);
+
+  --az-max-width: 1240px;
+  --az-sidebar-width: 260px;
+  --az-topbar-height: 64px;
+}
