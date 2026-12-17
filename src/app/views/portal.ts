@@ -28,6 +28,7 @@ import {
 } from '../../permissions/index.ts';
 import { rpgSystemRegistry } from '../../systems/registry.ts';
 import { escapeHtml } from '../html.ts';
+import { renderCampaignManagementPage } from './campaigns.ts';
 import type { PortalRoute } from '../router.ts';
 import {
   renderBadge,
@@ -59,6 +60,7 @@ export interface PlayerPortalRenderParams {
   readonly activeContentTab: ContentSubTab;
   readonly isDrawerOpen: boolean;
   readonly activeModal: PortalModalState;
+  readonly campaignFeedback?: { readonly tone: 'success' | 'caution'; readonly message: string } | null;
 }
 
 export async function renderPlayerPortalView(params: PlayerPortalRenderParams): Promise<string> {
@@ -199,7 +201,8 @@ export async function renderPlayerPortalView(params: PlayerPortalRenderParams): 
         store,
         foundryBridge,
         selectedCampaignId,
-        activeContentTab
+        activeContentTab,
+        campaignFeedback: params.campaignFeedback
       });
 
   const modalHtml = activeUser
@@ -226,6 +229,7 @@ async function renderActivePortalPage(params: {
   foundryBridge: FoundryBridgeContract;
   selectedCampaignId: string;
   activeContentTab: ContentSubTab;
+  campaignFeedback?: { readonly tone: 'success' | 'caution'; readonly message: string } | null;
 }): Promise<string> {
   const {
     page,
@@ -234,7 +238,8 @@ async function renderActivePortalPage(params: {
     store,
     foundryBridge,
     selectedCampaignId,
-    activeContentTab
+    activeContentTab,
+    campaignFeedback
   } = params;
   const userCampaigns = await store.campaigns.listForUser(activeUser.id);
   const currentCampaign =
@@ -244,7 +249,7 @@ async function renderActivePortalPage(params: {
     case 'overview':
       return renderOverview(activeUser, userCampaigns, store);
     case 'campaigns':
-      return renderCampaigns(activeUser, userCampaigns, allUsers);
+      return renderCampaignManagementPage(activeUser, userCampaigns, allUsers, store, campaignFeedback ?? null);
     case 'characters':
       return renderCharacters(activeUser, userCampaigns, store);
     case 'content':
@@ -352,86 +357,6 @@ async function renderOverview(
         </li>
       </ul>
     </section>
-  `;
-}
-
-function renderCampaigns(
-  activeUser: UserAccount,
-  campaigns: readonly Campaign[],
-  allUsers: readonly UserAccount[]
-): string {
-  const userNameMap = new Map(allUsers.map((u) => [u.id, u.profile.displayName]));
-
-  const cardsHtml = campaigns
-    .map((campaign) => {
-      const member = findCampaignMember(campaign, activeUser.id);
-      const roleLabel = member ? ROLE_LABELS[member.roleId] : 'Sem vínculo';
-      const systemAdapter = rpgSystemRegistry.get(campaign.systemId);
-      const foundryStatus = campaign.foundryWorld
-        ? `${campaign.foundryWorld.worldTitle} (V13 offline no MVP)`
-        : 'Opera sem Foundry VTT';
-
-      const membersHtml = campaign.members
-        .map((m) => {
-          const name = userNameMap.get(m.userId) ?? m.userId;
-          return renderBadge(`${name} • ${ROLE_LABELS[m.roleId]}`, 'neutral');
-        })
-        .join(' ');
-
-      return `
-        <article class="az-card ${campaign.status === 'active' ? 'az-card--blue-accent' : ''}">
-          <div class="az-character-header">
-            <div>
-              <div class="az-meta-row">
-                ${renderBadge(
-                  campaign.status === 'active' ? 'Ativa' : 'Arquivada',
-                  campaign.status === 'active' ? 'success' : 'caution'
-                )}
-                ${renderBadge(systemAdapter?.label ?? campaign.systemId, 'blue')}
-                ${campaign.scenarioId ? renderBadge(`Cenário: ${campaign.scenarioId}`, 'violet', 'sparkles') : ''}
-                ${renderBadge(`Cargo: ${roleLabel}`, 'gold', 'shield')}
-              </div>
-              <h2>${escapeHtml(campaign.title)}</h2>
-              <p>${escapeHtml(campaign.summary)}</p>
-            </div>
-            <button
-              type="button"
-              class="az-btn az-btn--secondary az-btn--sm"
-              data-action="inspect-campaign-permissions"
-              data-campaign-id="${escapeHtml(campaign.id)}"
-            >
-              ${renderIcon('shield', 14)}
-              <span>Matriz de Permissões</span>
-            </button>
-          </div>
-
-          ${renderStatGrid([
-            { label: 'Foundry VTT', value: foundryStatus },
-            { label: 'Política de Entrada', value: campaign.joinPolicy },
-            { label: 'Aprovação de Fichas', value: campaign.characterApprovalMode }
-          ])}
-
-          <hr class="az-divider" />
-          <div class="az-meta-row" style="margin-bottom: 0;">
-            <span style="font-size: 0.78rem; color: var(--az-text-muted); font-weight: 600;">Membros:</span>
-            ${membersHtml}
-          </div>
-        </article>
-      `;
-    })
-    .join('');
-
-  return `
-    <section class="az-card">
-      ${renderSectionHeader({
-        eyebrow: 'Mesa & Organização',
-        eyebrowIcon: 'shield',
-        title: 'Campanhas',
-        subtitle:
-          'Cada campanha opera com um único sistema de RPG, aceita múltiplos Mestres e funciona independentemente do Foundry VTT.'
-      })}
-    </section>
-    ${cardsHtml || renderEmptyState('Sem campanhas', 'Você ainda não participa de nenhuma campanha.', 'shield')}
   `;
 }
 

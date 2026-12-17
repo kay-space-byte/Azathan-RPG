@@ -3,7 +3,24 @@ import type {
   FoundryBridgeContract,
   SessionServiceContract
 } from '../contracts/index.ts';
-import type { JournalScope, JournalVisibility } from '../domain/index.ts';
+import type {
+  CampaignJoinPolicy,
+  CampaignRoleId,
+  CharacterApprovalMode,
+  JournalScope,
+  JournalVisibility
+} from '../domain/index.ts';
+import {
+  CampaignManagementError,
+  archiveCampaign,
+  changeCampaignMemberRole,
+  createCampaign,
+  inviteCampaignMember,
+  removeCampaignMember,
+  requestCampaignMembership,
+  reviewCampaignJoinRequest,
+  updateCampaignSettings
+} from '../services/campaigns.ts';
 import { escapeHtml } from './html.ts';
 import { parseHashRoute, type PortalRoute } from './router.ts';
 import { renderAzathanEmblem, renderIcon } from './ui/icons.ts';
@@ -32,6 +49,7 @@ export class CodexPortalApp {
   private activeContentTab: ContentSubTab = 'journals';
   private isDrawerOpen = false;
   private activeModal: PortalModalState = null;
+  private campaignFeedback: { readonly tone: 'success' | 'caution'; readonly message: string } | null = null;
 
   constructor(deps: CodexAppDependencies) {
     this.root = deps.rootElement;
@@ -44,6 +62,7 @@ export class CodexPortalApp {
     window.addEventListener('hashchange', () => {
       this.isDrawerOpen = false;
       this.activeModal = null;
+      this.campaignFeedback = null;
       void this.render();
     });
 
@@ -85,7 +104,8 @@ export class CodexPortalApp {
             selectedCampaignId: this.selectedCampaignId,
             activeContentTab: this.activeContentTab,
             isDrawerOpen: this.isDrawerOpen,
-            activeModal: this.activeModal
+            activeModal: this.activeModal,
+            campaignFeedback: this.campaignFeedback
           });
 
     this.root.innerHTML = `
@@ -194,6 +214,39 @@ export class CodexPortalApp {
         }
         return;
       }
+      case 'resolve-campaign-request': {
+        const requestId = actionEl.dataset['requestId'];
+        const campaignId = actionEl.dataset['campaignId'];
+        const decision = actionEl.dataset['decision'];
+        if (campaignId && requestId && (decision === 'approved' || decision === 'rejected')) {
+          await this.runCampaignAction(
+            (user) => reviewCampaignJoinRequest(this.store, user, campaignId, requestId, decision),
+            decision === 'approved' ? 'Solicitação aprovada.' : 'Solicitação recusada.'
+          );
+        }
+        return;
+      }
+      case 'remove-campaign-member': {
+        const campaignId = actionEl.dataset['campaignId'];
+        const userId = actionEl.dataset['userId'];
+        if (campaignId && userId) {
+          await this.runCampaignAction(
+            (user) => removeCampaignMember(this.store, user, campaignId, userId),
+            'Membro removido da campanha.'
+          );
+        }
+        return;
+      }
+      case 'archive-campaign': {
+        const campaignId = actionEl.dataset['campaignId'];
+        if (campaignId && window.confirm('Arquivar esta campanha? Ela ficará em modo somente leitura.')) {
+          await this.runCampaignAction(
+            (user) => archiveCampaign(this.store, user, campaignId),
+            'Campanha arquivada.'
+          );
+        }
+        return;
+      }
       case 'close-modal':
         this.activeModal = null;
         await this.render();
@@ -210,6 +263,7 @@ export class CodexPortalApp {
     const action = target.dataset['action'];
     if (action === 'switch-mock-user') {
       this.activeModal = null;
+      this.campaignFeedback = null;
       await this.sessionService.selectMockUser(target.value || null);
       await this.render();
       return;
@@ -223,34 +277,72 @@ export class CodexPortalApp {
 
   private async handleSubmit(event: Event): Promise<void> {
     const form = event.target;
-    if (!(form instanceof HTMLFormElement) || form.dataset['action'] !== 'create-journal') {
-      return;
-    }
+    if (!(form instanceof HTMLFormElement)) return;
+    const action = form.dataset['action'];
+    if (!action) return;
 
     event.preventDefault();
-    const session = await this.sessionService.getCurrentSession();
-    const activeUser = session.activeUser;
-    if (!activeUser) {
-      return;
-    }
-
-    const campaignId = form.dataset['campaignId'];
-    if (!campaignId) {
+    if (action === 'create-journal') {
+      await this.submitJournal(form);
       return;
     }
 
     const formData = new FormData(form);
+    const campaignId = form.dataset['campaignId'];
+    switch (action) {
+      case 'create-campaign':
+        await this.runCampaignAction((user) => createCampaign(this.store, user, {
+          title: String(formData.get('title') ?? ''),
+          summary: String(formData.get('summary') ?? ''),
+          systemId: String(formData.get('systemId') ?? ''),
+          scenarioId: String(formData.get('scenarioId') ?? '') || undefined,
+          joinPolicy: parseJoinPolicy(String(formData.get('joinPolicy') ?? '')),
+          characterApprovalMode: parseCharacterApprovalMode(String(formData.get('characterApprovalMode') ?? ''))
+        }), 'Campanha criada.');
+        return;
+      case 'update-campaign-settings':
+        if (!campaignId) return;
+        await this.runCampaignAction((user) => updateCampaignSettings(this.store, user, campaignId, {
+          title: String(formData.get('title') ?? ''),
+          summary: String(formData.get('summary') ?? ''),
+          scenarioId: String(formData.get('scenarioId') ?? '') || undefined,
+          joinPolicy: parseJoinPolicy(String(formData.get('joinPolicy') ?? '')),
+          characterApprovalMode: parseCharacterApprovalMode(String(formData.get('characterApprovalMode') ?? ''))
+        }), 'Configurações salvas.');
+        return;
+      case 'request-campaign-membership':
+        if (!campaignId) return;
+        await this.runCampaignAction((user) => requestCampaignMembership(
+          this.store, user, campaignId, String(formData.get('message') ?? '')
+        ), 'Pedido de entrada enviado ao Mestre.');
+        return;
+      case 'invite-campaign-member':
+        if (!campaignId) return;
+        await this.runCampaignAction((user) => inviteCampaignMember(
+          this.store, user, campaignId, String(formData.get('userId') ?? '')
+        ), 'Convite enviado.');
+        return;
+      case 'change-campaign-member-role': {
+        const userId = form.dataset['userId'];
+        if (!campaignId || !userId) return;
+        await this.runCampaignAction((user) => changeCampaignMemberRole(
+          this.store, user, campaignId, userId, parseCampaignRole(String(formData.get('roleId') ?? ''))
+        ), 'Cargo atualizado.');
+        return;
+      }
+    }
+  }
+
+  private async submitJournal(form: HTMLFormElement): Promise<void> {
+    const activeUser = (await this.sessionService.getCurrentSession()).activeUser;
+    const campaignId = form.dataset['campaignId'];
+    if (!activeUser || !campaignId) return;
+    const formData = new FormData(form);
     const title = String(formData.get('title') ?? '').trim();
     const body = String(formData.get('body') ?? '').trim();
     const scope = String(formData.get('scope') ?? 'personal') as JournalScope;
-    const requestedVisibility = String(
-      formData.get('visibility') ?? 'author_only'
-    ) as JournalVisibility;
-
-    if (!title || !body) {
-      return;
-    }
-
+    const requestedVisibility = String(formData.get('visibility') ?? 'author_only') as JournalVisibility;
+    if (!title || !body) return;
     const now = new Date().toISOString();
     await this.store.content.saveJournal({
       id: `jour-${Date.now()}`,
@@ -266,9 +358,42 @@ export class CodexPortalApp {
       createdAt: now,
       updatedAt: now
     });
-
     await this.render();
   }
+
+  private async runCampaignAction(
+    action: (user: NonNullable<Awaited<ReturnType<SessionServiceContract['getCurrentSession']>>['activeUser']>) => Promise<unknown>,
+    successMessage: string
+  ): Promise<void> {
+    const activeUser = (await this.sessionService.getCurrentSession()).activeUser;
+    if (!activeUser) {
+      this.campaignFeedback = { tone: 'caution', message: 'Selecione um perfil ativo para gerenciar campanhas.' };
+    } else {
+      try {
+        await action(activeUser);
+        this.campaignFeedback = { tone: 'success', message: successMessage };
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'Não foi possível concluir a ação.';
+        this.campaignFeedback = { tone: 'caution', message };
+      }
+    }
+    await this.render();
+  }
+}
+
+function parseJoinPolicy(value: string): CampaignJoinPolicy {
+  if (value === 'invite_only' || value === 'request_approval') return value;
+  throw new CampaignManagementError('Política de entrada inválida.');
+}
+
+function parseCharacterApprovalMode(value: string): CharacterApprovalMode {
+  if (value === 'automatic' || value === 'gm_approval_required') return value;
+  throw new CampaignManagementError('Modo de aprovação inválido.');
+}
+
+function parseCampaignRole(value: string): CampaignRoleId {
+  if (value === 'gm' || value === 'co_gm' || value === 'player' || value === 'observer') return value;
+  throw new CampaignManagementError('Cargo de campanha inválido.');
 }
 
 export function renderFatalBootError(root: HTMLElement, error: unknown): void {
