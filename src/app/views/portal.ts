@@ -39,6 +39,7 @@ import {
 import { renderIcon, type IconName } from '../ui/icons.ts';
 import {
   renderCharacterCard,
+  flattenCharacterSystemData,
   renderNpcRow,
   renderQuestCard,
   renderStatGrid
@@ -251,7 +252,7 @@ async function renderActivePortalPage(params: {
     case 'campaigns':
       return renderCampaignManagementPage(activeUser, userCampaigns, allUsers, store, campaignFeedback ?? null);
     case 'characters':
-      return renderCharacters(activeUser, userCampaigns, store);
+      return renderCharacters(activeUser, userCampaigns, store, campaignFeedback ?? null);
     case 'content':
       return renderCampaignContent(
         activeUser,
@@ -363,7 +364,8 @@ async function renderOverview(
 async function renderCharacters(
   activeUser: UserAccount,
   campaigns: readonly Campaign[],
-  store: CodexDataStore
+  store: CodexDataStore,
+  feedback: PlayerPortalRenderParams['campaignFeedback'] = null
 ): Promise<string> {
   const blocks: string[] = [];
 
@@ -371,18 +373,30 @@ async function renderCharacters(
     const characters = await store.characters.listByCampaign(campaign.id);
     const visible = characters.filter((c) => canViewCharacter(campaign, activeUser, c));
     const adapter = rpgSystemRegistry.get(campaign.systemId);
+    const member = findCampaignMember(campaign, activeUser.id);
 
     for (const char of visible) {
+      const compatible = char.systemId === campaign.systemId &&
+        rpgSystemRegistry.validateCharacterPayload(campaign.systemId, char.systemData).valid;
+      const active = member?.activeCharacterId === char.id;
       blocks.push(
         renderCharacterCard({
           character: char,
           campaignTitle: campaign.title,
           systemLabel: adapter?.id.toUpperCase() ?? char.systemId,
-          editable: canEditCharacter(campaign, activeUser, char)
+          editable: canEditCharacter(campaign, activeUser, char),
+          active,
+          canClearActive: campaign.status === 'active' && Boolean(member),
+          canSelectActive: campaign.status === 'active' && Boolean(member) && compatible &&
+            (char.ownerUserId === activeUser.id || char.controllerUserIds.includes(activeUser.id))
         })
       );
     }
   }
+
+  const feedbackHtml = feedback
+    ? `<div class="az-notice az-campaign-feedback" role="status">${renderBadge(feedback.tone === 'success' ? 'Concluído' : 'Atenção', feedback.tone)}<span>${escapeHtml(feedback.message)}</span></div>`
+    : '';
 
   return `
     <section class="az-card">
@@ -394,6 +408,7 @@ async function renderCharacters(
           'Autoridade principal no Portal, com controle compartilhado entre jogador e Mestres e visibilidade seletiva.'
       })}
     </section>
+    ${feedbackHtml}
     ${blocks.join('') || renderEmptyState('Nenhum personagem visível', 'Não há fichas acessíveis para o perfil selecionado.', 'sword')}
   `;
 }
@@ -832,10 +847,7 @@ async function renderActiveModal(params: {
     }
 
     const adapter = rpgSystemRegistry.get(character.systemId);
-    const stats = Object.entries(character.systemData.data).map(([label, value]) => ({
-      label,
-      value: String(value)
-    }));
+    const stats = flattenCharacterSystemData(character.systemData.data);
 
     const inventoryHtml = character.inventory.length
       ? `<ul class="az-list">

@@ -24,6 +24,35 @@ export function renderStatGrid(stats: ReadonlyArray<{ readonly label: string; re
   `;
 }
 
+/** Converts nested system payloads to readable paths while leaving scalar generic data unchanged. */
+export function flattenCharacterSystemData(value: unknown): ReadonlyArray<{ readonly label: string; readonly value: string }> {
+  const rows: Array<{ label: string; value: string }> = [];
+  const visited = new WeakSet<object>();
+
+  const visit = (current: unknown, path: string): void => {
+    if (Array.isArray(current)) {
+      if (!current.length && path) rows.push({ label: path, value: '[]' });
+      current.forEach((item, index) => visit(item, `${path}[${index}]`));
+      return;
+    }
+    if (typeof current === 'object' && current !== null) {
+      if (visited.has(current)) {
+        rows.push({ label: path || 'data', value: '[circular]' });
+        return;
+      }
+      visited.add(current);
+      const entries = Object.entries(current as Record<string, unknown>);
+      if (!entries.length && path) rows.push({ label: path, value: '{}' });
+      for (const [key, nested] of entries) visit(nested, path ? `${path}.${key}` : key);
+      return;
+    }
+    if (path) rows.push({ label: path, value: current === null ? 'null' : String(current) });
+  };
+
+  visit(value, '');
+  return rows;
+}
+
 export function renderResourceMeter(params: {
   readonly label: string;
   readonly current: number;
@@ -57,12 +86,12 @@ export function renderCharacterCard(params: {
   readonly campaignTitle: string;
   readonly systemLabel: string;
   readonly editable: boolean;
+  readonly active: boolean;
+  readonly canSelectActive: boolean;
+  readonly canClearActive: boolean;
 }): string {
-  const { character, campaignTitle, systemLabel, editable } = params;
-  const stats = Object.entries(character.systemData.data).map(([key, value]) => ({
-    label: key,
-    value: String(value)
-  }));
+  const { character, campaignTitle, systemLabel, editable, active, canSelectActive, canClearActive } = params;
+  const stats = flattenCharacterSystemData(character.systemData.data);
 
   const approvalTone =
     character.approvalStatus === 'approved'
@@ -85,6 +114,7 @@ export function renderCharacterCard(params: {
               ${renderBadge(systemLabel, 'neutral')}
               ${renderBadge(character.approvalStatus, approvalTone)}
               ${renderBadge(character.visibility, 'violet', 'eye')}
+              ${active ? renderBadge('Ativo nesta campanha', 'success', 'check') : ''}
             </div>
             <h2 style="margin-bottom: 0.15rem;">${escapeHtml(character.name)}</h2>
             <p style="font-size: 0.88rem; margin: 0;">${escapeHtml(character.concept)}</p>
@@ -101,6 +131,23 @@ export function renderCharacterCard(params: {
             ${renderIcon('sword', 14)}
             <span>Inspecionar Ficha</span>
           </button>
+          ${canSelectActive && !active ? `
+            <button
+              type="button"
+              class="az-btn az-btn--secondary az-btn--sm"
+              data-action="select-active-character"
+              data-campaign-id="${escapeHtml(character.campaignId)}"
+              data-character-id="${escapeHtml(character.id)}"
+            >Ativar nesta campanha</button>
+          ` : ''}
+          ${active && canClearActive ? `
+            <button
+              type="button"
+              class="az-btn az-btn--secondary az-btn--sm"
+              data-action="clear-active-character"
+              data-campaign-id="${escapeHtml(character.campaignId)}"
+            >Cancelar seleção</button>
+          ` : ''}
         </div>
       </div>
 

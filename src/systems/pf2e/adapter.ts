@@ -1,4 +1,5 @@
 import type { RpgSystemAdapter } from '../../domain/index.ts';
+import { validatePf2eCharacterPayload } from './character.ts';
 
 /**
  * Adaptador inicial para Pathfinder 2ª Edição.
@@ -10,6 +11,9 @@ export const pf2eSystemAdapter: RpgSystemAdapter = {
   foundrySystemId: 'pf2e',
   supportsAssistedProgression: true,
   supportsHybridNpc: true,
+  validateCharacterPayload(payload) {
+    return validatePf2eCharacterPayload(payload);
+  },
   describeDefaultSheetStructure(): readonly string[] {
     return [
       'Identidade (Ancestralidade, Herança, Antecedente, Classe)',

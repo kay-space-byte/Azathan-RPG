@@ -1,6 +1,7 @@
 import type {
   AuditableEntity,
   CampaignId,
+  CharacterId,
   FoundryWorldId,
   ISODateString,
   RpgSystemId,
@@ -38,6 +39,8 @@ export type RolePermissionMatrix = Record<CampaignRoleId, Record<CampaignPermiss
 export interface CampaignMember {
   readonly userId: UserId;
   readonly roleId: CampaignRoleId;
+  /** Personagem ativo deste membro nesta campanha; a referência é opcional até a primeira seleção. */
+  readonly activeCharacterId?: CharacterId;
   readonly customPermissions?: Partial<Record<CampaignPermissionKey, boolean>>;
   readonly joinedAt: ISODateString;
 }

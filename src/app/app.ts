@@ -21,6 +21,10 @@ import {
   reviewCampaignJoinRequest,
   updateCampaignSettings
 } from '../services/campaigns.ts';
+import {
+  clearActiveCharacterForMember,
+  setActiveCharacterForMember
+} from '../services/character-selection.ts';
 import { escapeHtml } from './html.ts';
 import { parseHashRoute, type PortalRoute } from './router.ts';
 import { renderAzathanEmblem, renderIcon } from './ui/icons.ts';
@@ -203,6 +207,27 @@ export class CodexPortalApp {
         if (characterId) {
           this.activeModal = { kind: 'character', characterId };
           await this.render();
+        }
+        return;
+      }
+      case 'select-active-character': {
+        const campaignId = actionEl.dataset['campaignId'];
+        const characterId = actionEl.dataset['characterId'];
+        if (campaignId && characterId) {
+          await this.runCampaignAction(
+            (user) => setActiveCharacterForMember(this.store, user, campaignId, characterId),
+            'Personagem ativo atualizado.'
+          );
+        }
+        return;
+      }
+      case 'clear-active-character': {
+        const campaignId = actionEl.dataset['campaignId'];
+        if (campaignId) {
+          await this.runCampaignAction(
+            (user) => clearActiveCharacterForMember(this.store, user, campaignId),
+            'Seleção de personagem cancelada.'
+          );
         }
         return;
       }
