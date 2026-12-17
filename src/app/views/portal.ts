@@ -5,6 +5,8 @@ import type {
 } from '../../contracts/index.ts';
 import type {
   Campaign,
+  Character,
+  CharacterId,
   JournalScope,
   JournalVisibility,
   UserAccount
@@ -27,6 +29,7 @@ import {
   isGlobalAdmin
 } from '../../permissions/index.ts';
 import { rpgSystemRegistry } from '../../systems/registry.ts';
+import { getActiveCharacterSelectionIssue } from '../../services/character-selection.ts';
 import { escapeHtml } from '../html.ts';
 import { renderCampaignManagementPage } from './campaigns.ts';
 import type { PortalRoute } from '../router.ts';
@@ -39,16 +42,27 @@ import {
 import { renderIcon, type IconName } from '../ui/icons.ts';
 import {
   renderCharacterCard,
-  flattenCharacterSystemData,
   renderNpcRow,
-  renderQuestCard,
-  renderStatGrid
+  renderQuestCard
 } from '../ui/rpg-components.ts';
+import {
+  renderCharacterSystemSections,
+  renderCharacterSystemSummary
+} from '../ui/character-sheet.ts';
+import {
+  renderCreateCharacterModal,
+  renderEditCharacterModal,
+  supportsCharacterCreation,
+  type CharacterFormState
+} from '../ui/character-forms.ts';
 
 export type ContentSubTab = 'journals' | 'sessions' | 'quests_npcs' | 'maps_library';
 
 export type PortalModalState =
   | { readonly kind: 'character'; readonly characterId: string }
+  | { readonly kind: 'review_character'; readonly campaignId: string; readonly characterId: string }
+  | ({ readonly kind: 'create_character'; readonly campaignId: string } & CharacterFormState)
+  | ({ readonly kind: 'edit_character'; readonly characterId: string } & CharacterFormState)
   | { readonly kind: 'campaign_permissions'; readonly campaignId: string }
   | null;
 
@@ -62,6 +76,7 @@ export interface PlayerPortalRenderParams {
   readonly isDrawerOpen: boolean;
   readonly activeModal: PortalModalState;
   readonly campaignFeedback?: { readonly tone: 'success' | 'caution'; readonly message: string } | null;
+  readonly characterMigrationReasons?: ReadonlyMap<CharacterId, string>;
 }
 
 export async function renderPlayerPortalView(params: PlayerPortalRenderParams): Promise<string> {
@@ -203,11 +218,18 @@ export async function renderPlayerPortalView(params: PlayerPortalRenderParams): 
         foundryBridge,
         selectedCampaignId,
         activeContentTab,
-        campaignFeedback: params.campaignFeedback
+        campaignFeedback: params.campaignFeedback,
+        characterMigrationReasons: params.characterMigrationReasons
       });
 
   const modalHtml = activeUser
-    ? await renderActiveModal({ activeModal, activeUser, store })
+    ? await renderActiveModal({
+        page,
+        activeModal,
+        activeUser,
+        store,
+        migrationReasons: params.characterMigrationReasons ?? new Map()
+      })
     : '';
 
   return `
@@ -231,6 +253,7 @@ async function renderActivePortalPage(params: {
   selectedCampaignId: string;
   activeContentTab: ContentSubTab;
   campaignFeedback?: { readonly tone: 'success' | 'caution'; readonly message: string } | null;
+  characterMigrationReasons?: ReadonlyMap<CharacterId, string>;
 }): Promise<string> {
   const {
     page,
@@ -240,7 +263,8 @@ async function renderActivePortalPage(params: {
     foundryBridge,
     selectedCampaignId,
     activeContentTab,
-    campaignFeedback
+    campaignFeedback,
+    characterMigrationReasons = new Map()
   } = params;
   const userCampaigns = await store.campaigns.listForUser(activeUser.id);
   const currentCampaign =
@@ -252,14 +276,15 @@ async function renderActivePortalPage(params: {
     case 'campaigns':
       return renderCampaignManagementPage(activeUser, userCampaigns, allUsers, store, campaignFeedback ?? null);
     case 'characters':
-      return renderCharacters(activeUser, userCampaigns, store, campaignFeedback ?? null);
+      return renderCharacters(activeUser, userCampaigns, store, campaignFeedback ?? null, characterMigrationReasons);
     case 'content':
       return renderCampaignContent(
         activeUser,
         userCampaigns,
         currentCampaign,
         activeContentTab,
-        store
+        store,
+        characterMigrationReasons
       );
     case 'profile':
       return renderProfileAndSocial(activeUser, allUsers, userCampaigns, store);
@@ -365,33 +390,86 @@ async function renderCharacters(
   activeUser: UserAccount,
   campaigns: readonly Campaign[],
   store: CodexDataStore,
-  feedback: PlayerPortalRenderParams['campaignFeedback'] = null
+  feedback: PlayerPortalRenderParams['campaignFeedback'] = null,
+  migrationReasons: ReadonlyMap<CharacterId, string> = new Map()
 ): Promise<string> {
-  const blocks: string[] = [];
+  const campaignGroups: string[] = [];
 
   for (const campaign of campaigns) {
     const characters = await store.characters.listByCampaign(campaign.id);
     const visible = characters.filter((c) => canViewCharacter(campaign, activeUser, c));
+    const reviewQueue = canReviewCharactersInCampaign(campaign, activeUser)
+      ? characters.filter((character) => canAccessCharacterForReview(campaign, activeUser, character))
+      : null;
     const adapter = rpgSystemRegistry.get(campaign.systemId);
     const member = findCampaignMember(campaign, activeUser.id);
+    const canCreateCharacter = campaign.status === 'active' &&
+      hasCampaignPermission(campaign, activeUser, 'character.create') &&
+      supportsCharacterCreation(campaign.systemId);
+    const creationUnavailable = campaign.status === 'active' &&
+      hasCampaignPermission(campaign, activeUser, 'character.create') &&
+      !supportsCharacterCreation(campaign.systemId);
+    const cards: string[] = [];
 
     for (const char of visible) {
-      const compatible = char.systemId === campaign.systemId &&
-        rpgSystemRegistry.validateCharacterPayload(campaign.systemId, char.systemData).valid;
-      const active = member?.activeCharacterId === char.id;
-      blocks.push(
+      const selectedReference = member?.activeCharacterId === char.id;
+      const controlled = char.ownerUserId === activeUser.id || char.controllerUserIds.includes(activeUser.id);
+      const selectionIssue = campaign.status === 'active'
+        ? getActiveCharacterSelectionIssue(campaign, activeUser.id, char)
+        : null;
+      const active = selectedReference && campaign.status === 'active' && selectionIssue === null;
+      const selectionNotice = campaign.status === 'archived'
+        ? (selectedReference
+          ? 'Seleção histórica: esta campanha está arquivada e não oferece personagem ativo operacional.'
+          : 'Campanha arquivada: a seleção de personagem está indisponível.')
+        : (selectedReference || controlled) && selectionIssue
+          ? `${selectionIssue}${migrationReasons.has(char.id) ? ` ${migrationReasons.get(char.id)}` : ''}`
+          : undefined;
+      cards.push(
         renderCharacterCard({
           character: char,
           campaignTitle: campaign.title,
           systemLabel: adapter?.id.toUpperCase() ?? char.systemId,
-          editable: canEditCharacter(campaign, activeUser, char),
+          editable: canEditCharacter(campaign, activeUser, char) &&
+            char.systemId === campaign.systemId && Boolean(adapter),
           active,
-          canClearActive: campaign.status === 'active' && Boolean(member),
-          canSelectActive: campaign.status === 'active' && Boolean(member) && compatible &&
-            (char.ownerUserId === activeUser.id || char.controllerUserIds.includes(activeUser.id))
+          canClearActive: campaign.status === 'active' && Boolean(member) && selectedReference,
+          canSelectActive: campaign.status === 'active' && Boolean(member) && controlled && selectionIssue === null,
+          selectionNotice,
+          showEditAction: true,
+          systemSummaryHtml: renderCharacterSystemSummary(
+            char.systemId,
+            char.systemData,
+            migrationReasons.get(char.id)
+          )
         })
       );
     }
+
+    const emptyMessage = characters.length
+      ? 'Nenhuma ficha está visível para este perfil nesta campanha.'
+      : 'Ainda não há personagens registrados nesta campanha.';
+    campaignGroups.push(`
+      <section class="az-character-campaign-group" aria-labelledby="characters-campaign-${escapeHtml(campaign.id)}">
+        <header class="az-character-campaign-header">
+          <div>
+            <p class="az-character-campaign-eyebrow">Campanha</p>
+            <h2 id="characters-campaign-${escapeHtml(campaign.id)}">${escapeHtml(campaign.title)}</h2>
+          </div>
+          <div class="az-meta-row">
+            ${renderBadge(campaign.status === 'active' ? 'Ativa' : 'Arquivada', campaign.status === 'active' ? 'success' : 'caution')}
+            ${renderBadge(adapter?.label ?? campaign.systemId, 'blue')}
+            ${visible.length ? renderBadge(`${visible.length} ${visible.length === 1 ? 'ficha visível' : 'fichas visíveis'}`, 'neutral') : ''}
+          </div>
+          ${canCreateCharacter ? `<button type="button" class="az-btn az-btn--gold az-btn--sm" data-action="open-create-character" data-campaign-id="${escapeHtml(campaign.id)}">Criar personagem</button>` : ''}
+        </header>
+        ${reviewQueue ? renderCharacterReviewQueue(campaign, reviewQueue) : ''}
+        ${creationUnavailable ? '<p class="az-notice" role="status">Este sistema ainda não possui adaptador e formulário de criação compatíveis.</p>' : ''}
+        ${cards.length
+          ? `<div class="az-character-campaign-cards">${cards.join('')}</div>`
+          : `<div class="az-character-campaign-empty" role="status"><h3>${characters.length ? 'Nenhum personagem visível' : 'Nenhum personagem nesta campanha'}</h3><p>${emptyMessage}</p></div>`}
+      </section>
+    `);
   }
 
   const feedbackHtml = feedback
@@ -404,12 +482,102 @@ async function renderCharacters(
         eyebrow: 'Fichas & Inventário',
         eyebrowIcon: 'sword',
         title: 'Personagens',
-        subtitle:
-          'Autoridade principal no Portal, com controle compartilhado entre jogador e Mestres e visibilidade seletiva.'
+        subtitle: 'Fichas organizadas por campanha, com status, visibilidade e seleção ativa.'
       })}
     </section>
     ${feedbackHtml}
-    ${blocks.join('') || renderEmptyState('Nenhum personagem visível', 'Não há fichas acessíveis para o perfil selecionado.', 'sword')}
+    ${campaigns.length
+      ? campaignGroups.join('')
+      : renderEmptyState('Nenhuma campanha vinculada', 'Participe de uma campanha para consultar e selecionar personagens.', 'shield') + '<div class="az-character-empty-action"><a class="az-btn az-btn--secondary az-btn--sm" href="#/portal/campanhas">Ver campanhas</a></div>'}
+  `;
+}
+
+function canReviewCharactersInCampaign(campaign: Campaign, user: UserAccount): boolean {
+  return user.status === 'active' &&
+    findCampaignMember(campaign, user.id) !== null &&
+    hasCampaignPermission(campaign, user, 'character.approve');
+}
+
+/** This visibility exception is limited to pending characters in the review queue. */
+function canAccessCharacterForReview(campaign: Campaign, user: UserAccount, character: Character): boolean {
+  return campaign.status === 'active' &&
+    canReviewCharactersInCampaign(campaign, user) &&
+    character.campaignId === campaign.id &&
+    character.approvalStatus === 'pending_approval';
+}
+
+function getReviewApprovalIssue(campaign: Campaign, character: Character): string | null {
+  if (character.systemId !== campaign.systemId) {
+    return 'O sistema deste personagem não é compatível com a campanha.';
+  }
+  const levelValidation = rpgSystemRegistry.validateCharacterLevel(campaign.systemId, character.level);
+  if (!levelValidation.valid) {
+    const issue = levelValidation.issues[0];
+    return issue ? `${issue.path}: ${issue.message}` : 'O nível não é compatível com o sistema.';
+  }
+  const payloadValidation = rpgSystemRegistry.validateCharacterPayload(campaign.systemId, character.systemData);
+  if (!payloadValidation.valid) {
+    const issue = payloadValidation.issues[0];
+    return issue ? `${issue.path}: ${issue.message}` : 'A ficha não é compatível com o sistema.';
+  }
+  for (const [index, item] of character.inventory.entries()) {
+    if (item.systemData === undefined) continue;
+    const itemValidation = rpgSystemRegistry.validateInventoryItemPayload(campaign.systemId, item.systemData);
+    if (!itemValidation.valid) {
+      const issue = itemValidation.issues[0];
+      return issue
+        ? `Inventário ${index + 1} (${item.name}): ${issue.path}: ${issue.message}`
+        : `Inventário ${index + 1} (${item.name}) incompatível com o sistema.`;
+    }
+  }
+  return null;
+}
+
+function renderCharacterReviewQueue(campaign: Campaign, characters: readonly Character[]): string {
+  const entries = characters.length
+    ? `<ul class="az-list">
+        ${characters.map((character) => {
+          const approvalIssue = getReviewApprovalIssue(campaign, character);
+          const visibilityLabel = character.visibility === 'private'
+            ? 'Privado'
+            : character.visibility === 'gms_only' ? 'Somente Mestres' : 'Participantes';
+          return `
+            <li class="az-entity-row az-character-review-entry">
+              <div>
+                <div class="az-meta-row">
+                  ${renderBadge(`Nível ${character.level}`, 'gold')}
+                  ${renderBadge(visibilityLabel, 'violet', 'eye')}
+                  ${renderBadge('Aguardando aprovação', 'caution')}
+                </div>
+                <strong>${escapeHtml(character.name)}</strong>
+                <p style="font-size: 0.84rem; margin: 0.2rem 0 0;">${escapeHtml(character.concept)}</p>
+                ${approvalIssue ? `<p class="az-notice" role="status">Aprovação indisponível: ${escapeHtml(approvalIssue)}</p>` : ''}
+              </div>
+              <div class="az-actions">
+                <button type="button" class="az-btn az-btn--secondary az-btn--sm" data-action="inspect-review-character" data-campaign-id="${escapeHtml(campaign.id)}" data-character-id="${escapeHtml(character.id)}" aria-label="Inspecionar ${escapeHtml(character.name)} para revisão">Inspecionar ficha</button>
+                ${campaign.status === 'active'
+                  ? `<button type="button" class="az-btn az-btn--gold az-btn--sm" data-action="review-character" data-decision="approve" data-campaign-id="${escapeHtml(campaign.id)}" data-character-id="${escapeHtml(character.id)}" ${approvalIssue ? `disabled title="${escapeHtml(approvalIssue)}"` : ''}>Aprovar</button>
+                     <button type="button" class="az-btn az-btn--secondary az-btn--sm" data-action="review-character" data-decision="reject" data-campaign-id="${escapeHtml(campaign.id)}" data-character-id="${escapeHtml(character.id)}">Solicitar revisão</button>`
+                  : ''}
+              </div>
+            </li>
+          `;
+        }).join('')}
+      </ul>`
+    : '<p class="az-character-campaign-empty" role="status">Nenhuma ficha aguarda revisão nesta campanha.</p>';
+  const archivedNotice = campaign.status === 'archived'
+    ? '<p class="az-notice" role="status">Campanha arquivada: as fichas pendentes estão em modo somente leitura.</p>'
+    : '';
+
+  return `
+    <section class="az-character-review-queue" aria-labelledby="character-review-${escapeHtml(campaign.id)}">
+      <div class="az-meta-row">
+        <h3 id="character-review-${escapeHtml(campaign.id)}">Fila de revisão</h3>
+        ${renderBadge(`${characters.length} pendente${characters.length === 1 ? '' : 's'}`, characters.length ? 'gold' : 'neutral')}
+      </div>
+      ${archivedNotice}
+      ${entries}
+    </section>
   `;
 }
 
@@ -418,7 +586,8 @@ async function renderCampaignContent(
   campaigns: readonly Campaign[],
   currentCampaign: Campaign | null,
   activeContentTab: ContentSubTab,
-  store: CodexDataStore
+  store: CodexDataStore,
+  migrationReasons: ReadonlyMap<CharacterId, string> = new Map()
 ): Promise<string> {
   if (!currentCampaign) {
     return renderEmptyState('Sem campanha selecionada', 'Entre em uma campanha para consultar diários, sessões, missões e mapas.', 'scroll');
@@ -455,6 +624,12 @@ async function renderCampaignContent(
     'journal.publish_shared'
   );
   const canViewGm = isCampaignGm(currentCampaign, activeUser.id);
+  const activeCharacterPanel = await renderCampaignActiveCharacter(
+    currentCampaign,
+    activeUser,
+    store,
+    migrationReasons
+  );
 
   const tabs: Array<{ id: ContentSubTab; label: string; icon: IconName; count: number }> = [
     { id: 'journals', label: 'Diários', icon: 'scroll', count: journals.length },
@@ -676,10 +851,108 @@ async function renderCampaignContent(
           </div>
         `
       })}
+      ${activeCharacterPanel}
       ${tabsHtml}
       ${tabPanelHtml}
     </section>
   `;
+}
+
+async function renderCampaignActiveCharacter(
+  campaign: Campaign,
+  activeUser: UserAccount,
+  store: CodexDataStore,
+  migrationReasons: ReadonlyMap<CharacterId, string>
+): Promise<string> {
+  const member = findCampaignMember(campaign, activeUser.id);
+  const characterId = member?.activeCharacterId;
+  const archivedNotice = campaign.status === 'archived'
+    ? `<div class="az-notice" role="status">${renderBadge('Campanha arquivada', 'caution')}<span>As seleções armazenadas são históricas e não estão operacionais.</span></div>`
+    : '';
+
+  if (!characterId) {
+    return `
+      ${archivedNotice}
+      <section class="az-card" aria-label="Personagem ativo da campanha">
+        <h3>Personagem ativo</h3>
+        <p>${campaign.status === 'archived'
+          ? 'Nenhuma seleção histórica está registrada para seu perfil.'
+          : 'Nenhum personagem está selecionado nesta campanha.'}</p>
+        ${campaign.status === 'active'
+          ? '<a class="az-btn az-btn--secondary az-btn--sm" href="#/portal/personagens">Escolher personagem</a>'
+          : ''}
+      </section>
+    `;
+  }
+
+  const character = await store.characters.getById(characterId);
+  if (!character || character.campaignId !== campaign.id || !canViewCharacter(campaign, activeUser, character)) {
+    return `
+      ${archivedNotice}
+      <section class="az-card" aria-label="Personagem ativo da campanha">
+        <h3>${campaign.status === 'archived' ? 'Seleção histórica indisponível' : 'Seleção de personagem indisponível'}</h3>
+        <p>A ficha associada não está disponível para este perfil.</p>
+        ${campaign.status === 'active'
+          ? `<button type="button" class="az-btn az-btn--secondary az-btn--sm" data-action="clear-active-character" data-campaign-id="${escapeHtml(campaign.id)}">Cancelar seleção</button>`
+          : ''}
+      </section>
+    `;
+  }
+
+  const adapter = rpgSystemRegistry.get(campaign.systemId);
+  const systemLabel = adapter?.id.toUpperCase() ?? character.systemId;
+  if (campaign.status === 'archived') {
+    return `
+      ${archivedNotice}
+      <section class="az-card" aria-label="Personagem ativo da campanha">
+        <h3>Seleção histórica</h3>
+        <p>${escapeHtml(character.name)} foi o personagem selecionado antes do arquivamento. A ficha não está ativa nesta campanha.</p>
+      </section>
+      ${renderCharacterCard({
+        character,
+        campaignTitle: campaign.title,
+        systemLabel,
+        editable: false,
+        active: false,
+        canSelectActive: false,
+        canClearActive: false,
+        selectionNotice: 'Campanha arquivada: seleção histórica, sem troca ou cancelamento.',
+        systemSummaryHtml: renderCharacterSystemSummary(
+          character.systemId,
+          character.systemData,
+          migrationReasons.get(character.id)
+        )
+      })}
+    `;
+  }
+
+  const issue = getActiveCharacterSelectionIssue(campaign, activeUser.id, character);
+  if (issue) {
+    const migrationReason = migrationReasons.get(character.id);
+    const reason = migrationReason ? `${issue} ${migrationReason}` : issue;
+    return `
+      <section class="az-card" aria-label="Personagem ativo da campanha">
+        <h3>Seleção de personagem indisponível</h3>
+        <p>${escapeHtml(reason)}</p>
+        <button type="button" class="az-btn az-btn--secondary az-btn--sm" data-action="clear-active-character" data-campaign-id="${escapeHtml(campaign.id)}">Cancelar seleção</button>
+      </section>
+    `;
+  }
+
+  return renderCharacterCard({
+    character,
+    campaignTitle: campaign.title,
+    systemLabel,
+    editable: canEditCharacter(campaign, activeUser, character),
+    active: true,
+    canSelectActive: false,
+    canClearActive: true,
+    systemSummaryHtml: renderCharacterSystemSummary(
+      character.systemId,
+      character.systemData,
+      migrationReasons.get(character.id)
+    )
+  });
 }
 
 async function renderProfileAndSocial(
@@ -827,27 +1100,47 @@ async function renderFoundrySection(
 }
 
 async function renderActiveModal(params: {
+  page: Extract<PortalRoute, { area: 'player' }>['page'];
   activeModal: PortalModalState;
   activeUser: UserAccount;
   store: CodexDataStore;
+  migrationReasons: ReadonlyMap<CharacterId, string>;
 }): Promise<string> {
-  const { activeModal, activeUser, store } = params;
+  const { activeModal, activeUser, store, migrationReasons } = params;
   if (!activeModal) {
     return '';
   }
 
-  if (activeModal.kind === 'character') {
+  if (activeModal.kind === 'character' || activeModal.kind === 'review_character') {
     const character = await store.characters.getById(activeModal.characterId);
     if (!character) {
       return '';
     }
     const campaign = await store.campaigns.getById(character.campaignId);
-    if (!campaign || !canViewCharacter(campaign, activeUser, character)) {
+    const authorizedForContext = activeModal.kind === 'review_character'
+      ? params.page === 'characters' &&
+        activeModal.campaignId === character.campaignId &&
+        Boolean(campaign && canAccessCharacterForReview(campaign, activeUser, character))
+      : Boolean(campaign && canViewCharacter(campaign, activeUser, character));
+    if (!campaign || !authorizedForContext) {
       return '';
     }
 
     const adapter = rpgSystemRegistry.get(character.systemId);
-    const stats = flattenCharacterSystemData(character.systemData.data);
+    const systemSectionsHtml = renderCharacterSystemSections(
+      character.systemId,
+      character.systemData,
+      adapter?.label ?? character.systemId,
+      migrationReasons.get(character.id)
+    );
+    const inventoryCategoryLabels: Readonly<Record<string, string>> = {
+      weapon: 'Arma',
+      armor: 'Armadura',
+      gear: 'Equipamento',
+      consumable: 'Consumível',
+      relic: 'Relíquia',
+      other: 'Outro'
+    };
 
     const inventoryHtml = character.inventory.length
       ? `<ul class="az-list">
@@ -860,7 +1153,7 @@ async function renderActiveModal(params: {
                     ${item.notes ? `<p style="font-size: 0.82rem; margin: 0;">${escapeHtml(item.notes)}</p>` : ''}
                   </div>
                   <div class="az-actions">
-                    ${renderBadge(item.category, 'blue')}
+                    ${renderBadge(inventoryCategoryLabels[item.category] ?? item.category, 'blue')}
                     ${item.equipped ? renderBadge('Equipado', 'success') : ''}
                   </div>
                 </li>
@@ -894,16 +1187,49 @@ async function renderActiveModal(params: {
           ${renderBadge(adapter?.label ?? character.systemId, 'blue')}
           ${renderBadge(`Autoridade: ${character.primaryAuthority}`, 'violet')}
         </div>
-        ${renderStatGrid(stats)}
-        <div>
+        ${systemSectionsHtml}
+        <section class="az-character-sheet-section">
           <h4>Inventário (${character.inventory.length})</h4>
           ${inventoryHtml}
-        </div>
-        <div>
+        </section>
+        <section class="az-character-sheet-section">
           <h4>Histórico de Progressão</h4>
           ${progressionHtml}
-        </div>
+        </section>
       `
+    });
+  }
+
+  if (activeModal.kind === 'create_character') {
+    const campaigns = (await store.campaigns.listForUser(activeUser.id)).filter((campaign) =>
+      campaign.status === 'active' &&
+      hasCampaignPermission(campaign, activeUser, 'character.create') &&
+      supportsCharacterCreation(campaign.systemId)
+    );
+    return renderCreateCharacterModal({
+      campaigns,
+      initialCampaignId: activeModal.campaignId,
+      state: activeModal
+    });
+  }
+
+  if (activeModal.kind === 'edit_character') {
+    const character = await store.characters.getById(activeModal.characterId);
+    if (!character) return '';
+    const campaign = await store.campaigns.getById(character.campaignId);
+    if (!campaign || !canEditCharacter(campaign, activeUser, character)) return '';
+    if (character.systemId !== campaign.systemId || !rpgSystemRegistry.get(character.systemId)) {
+      return renderModal({
+        title: 'Edição indisponível',
+        subtitle: character.name,
+        bodyHtml: '<p>Esta ficha não possui um adaptador registrado compatível com sua campanha e permanece somente para leitura.</p>'
+      });
+    }
+    return renderEditCharacterModal({
+      campaign,
+      character,
+      state: activeModal,
+      migrationReason: migrationReasons.get(character.id)
     });
   }
 

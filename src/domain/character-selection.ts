@@ -6,6 +6,7 @@ export type ActiveCharacterSelectionFailure =
   | 'campaign_member_required'
   | 'campaign_archived'
   | 'character_from_another_campaign'
+  | 'character_not_approved'
   | 'character_not_controlled_by_member';
 
 export type ActiveCharacterSelectionResult =
@@ -30,6 +31,9 @@ export function selectActiveCharacterForMember(
   }
   if (character.campaignId !== campaign.id) {
     return { valid: false, reason: 'character_from_another_campaign' };
+  }
+  if (character.approvalStatus !== 'approved') {
+    return { valid: false, reason: 'character_not_approved' };
   }
   if (
     character.ownerUserId !== memberUserId &&

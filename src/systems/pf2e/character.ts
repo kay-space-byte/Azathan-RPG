@@ -1,7 +1,9 @@
 import type { SystemExtensionPayload } from '../../domain/common.ts';
+import type { SystemValidationResult } from '../../domain/systems.ts';
 
 export const PF2E_CHARACTER_SCHEMA_VERSION = 2 as const;
 export const PF2E_LEGACY_CHARACTER_SCHEMA_VERSION = 1 as const;
+export const PF2E_MAX_CHARACTER_LEVEL = 20 as const;
 
 export const PF2E_ABILITIES = [
   'strength', 'dexterity', 'constitution', 'intelligence', 'wisdom', 'charisma'
@@ -419,6 +421,50 @@ export function validatePf2eCharacterPayload(value: unknown): Pf2eValidationResu
   if (!dataResult.valid) return { valid: false, issues: dataResult.issues };
 
   return { valid: true, value: value as unknown as Pf2eCharacterPayload, issues: [] };
+}
+
+/** PF2e supports character levels 1 through 20; this rule stays in the PF2e adapter. */
+export function validatePf2eCharacterLevel(level: unknown): SystemValidationResult {
+  if (typeof level !== 'number' || !Number.isSafeInteger(level)) {
+    return {
+      valid: false,
+      issues: [{ path: 'level', code: 'invalid_type', message: 'O nível PF2e deve ser um inteiro seguro.' }]
+    };
+  }
+  if (level < 1 || level > PF2E_MAX_CHARACTER_LEVEL) {
+    return {
+      valid: false,
+      issues: [{ path: 'level', code: 'invalid_value', message: `O nível do personagem PF2e deve estar entre 1 e ${PF2E_MAX_CHARACTER_LEVEL}.` }]
+    };
+  }
+  return { valid: true, issues: [] };
+}
+
+/**
+ * Inventory data has no structured PF2e item schema yet. The adapter validates its
+ * versioned envelope and system identity while leaving item-specific data opaque.
+ */
+export function validatePf2eInventoryItemPayload(value: unknown): SystemValidationResult {
+  if (!isRecord(value)) {
+    return { valid: false, issues: [{ path: 'systemData', code: 'invalid_type', message: 'Expected a PF2e item-data envelope.' }] };
+  }
+
+  const issues: Array<{ path: string; code: string; message: string }> = [];
+  for (const key of Object.keys(value)) {
+    if (!['systemId', 'schemaVersion', 'data'].includes(key)) {
+      issues.push({ path: key, code: 'unknown_field', message: 'Field is not part of the system-data envelope.' });
+    }
+  }
+  if (value['systemId'] !== 'pf2e') {
+    issues.push({ path: 'systemId', code: 'invalid_value', message: 'Expected the pf2e system id.' });
+  }
+  if (typeof value['schemaVersion'] !== 'number' || !Number.isSafeInteger(value['schemaVersion']) || value['schemaVersion'] < 1) {
+    issues.push({ path: 'schemaVersion', code: value['schemaVersion'] === undefined ? 'missing_value' : 'invalid_value', message: 'Expected a positive item schema version.' });
+  }
+  if (!isRecord(value['data'])) {
+    issues.push({ path: 'data', code: value['data'] === undefined ? 'missing_value' : 'invalid_type', message: 'Expected item data to be an object.' });
+  }
+  return issues.length ? { valid: false, issues } : { valid: true, issues: [] };
 }
 
 function normalizeLegacyAttribute(value: unknown): unknown {

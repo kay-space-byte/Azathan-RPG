@@ -10,6 +10,7 @@ import {
 } from '../src/systems/pf2e/character.ts';
 import { createMockDataStore } from '../src/repositories/mock/repositories.ts';
 import { createMockSeedSnapshot } from '../src/repositories/mock/seed.ts';
+import { rpgSystemRegistry } from '../src/systems/registry.ts';
 import {
   clearActiveCharacterForMember,
   setActiveCharacterForMember
@@ -62,6 +63,12 @@ test('valida payload PF2e v2 no envelope genérico de sistema', () => {
     assert.equal(result.value.systemId, 'pf2e');
     assert.equal(result.value.schemaVersion, PF2E_CHARACTER_SCHEMA_VERSION);
   }
+});
+
+test('o registry delega o limite de níveis PF2e ao adaptador registrado', () => {
+  assert.equal(rpgSystemRegistry.validateCharacterLevel('pf2e', 20).valid, true);
+  assert.equal(rpgSystemRegistry.validateCharacterLevel('pf2e', 21).valid, false);
+  assert.equal(rpgSystemRegistry.validateCharacterLevel('unregistered-system', 50).valid, false);
 });
 
 test('rejeita estrutura incompatível, invariantes semânticas e campos desconhecidos', () => {
@@ -164,7 +171,7 @@ test('migração v1 inválida não produz payload v2', () => {
   }
 });
 
-test('seleção pura aceita qualquer personagem controlado e não muta a campanha recebida', () => {
+test('seleção pura aceita personagem aprovado controlado e rejeita personagem pendente sem mutar a campanha', () => {
   const seed = createMockSeedSnapshot();
   const campaign = seed.campaigns[0]!;
   const firstCharacter = seed.characters[0]!;
@@ -174,10 +181,9 @@ test('seleção pura aceita qualquer personagem controlado e não muta a campanh
   const secondSelection = selectActiveCharacterForMember(campaign, 'user-player-1', secondCharacter);
 
   assert.equal(firstSelection.valid, true);
-  assert.equal(secondSelection.valid, true);
-  if (firstSelection.valid && secondSelection.valid) {
+  assert.deepEqual(secondSelection, { valid: false, reason: 'character_not_approved' });
+  if (firstSelection.valid) {
     assert.equal(firstSelection.member.activeCharacterId, firstCharacter.id);
-    assert.equal(secondSelection.member.activeCharacterId, secondCharacter.id);
   }
   assert.equal(campaign.members.find((member) => member.userId === 'user-player-1')?.activeCharacterId, undefined);
 });

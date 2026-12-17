@@ -22,11 +22,33 @@ import {
   updateCampaignSettings
 } from '../services/campaigns.ts';
 import {
+  createCharacter,
+  reviewCharacter,
+  updateCharacter,
+  type CreateCharacterInput
+} from '../services/characters.ts';
+import {
   clearActiveCharacterForMember,
+  reconcileActiveCharacterSelections,
   setActiveCharacterForMember
 } from '../services/character-selection.ts';
+import { migrateLegacyCharacterPayloads } from '../services/character-migration.ts';
+import { rpgSystemRegistry } from '../systems/registry.ts';
 import { escapeHtml } from './html.ts';
 import { parseHashRoute, type PortalRoute } from './router.ts';
+import {
+  focusInitialModalElement,
+  restoreModalTriggerFocus,
+  trapModalTabFocus,
+  type ModalFocusReturnTarget
+} from './ui/components.ts';
+import {
+  buildCharacterUpdatePatch,
+  buildPf2eCharacterFormPayload,
+  supportsCharacterCreation,
+  toPf2ePayload,
+  type CharacterFormValues
+} from './ui/character-forms.ts';
 import { renderAzathanEmblem, renderIcon } from './ui/icons.ts';
 import { renderInstitutionalView } from './views/institutional.ts';
 import {
@@ -53,7 +75,12 @@ export class CodexPortalApp {
   private activeContentTab: ContentSubTab = 'journals';
   private isDrawerOpen = false;
   private activeModal: PortalModalState = null;
+  private modalInitialFocusPending = false;
+  private modalFocusReturnTarget: ModalFocusReturnTarget | null = null;
   private campaignFeedback: { readonly tone: 'success' | 'caution'; readonly message: string } | null = null;
+  private characterMigrationReasons = new Map<string, string>();
+  private initializationWarning: string | null = null;
+  private initialization: Promise<void> | null = null;
 
   constructor(deps: CodexAppDependencies) {
     this.root = deps.rootElement;
@@ -66,13 +93,27 @@ export class CodexPortalApp {
     window.addEventListener('hashchange', () => {
       this.isDrawerOpen = false;
       this.activeModal = null;
+      this.modalInitialFocusPending = false;
+      this.modalFocusReturnTarget = null;
       this.campaignFeedback = null;
       void this.render();
     });
 
     window.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape' && (this.activeModal !== null || this.isDrawerOpen)) {
-        this.activeModal = null;
+      if (this.activeModal !== null) {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          this.isDrawerOpen = false;
+          void this.closeActiveModal();
+          return;
+        }
+        if (event.key === 'Tab') {
+          const dialog = this.root.querySelector<HTMLElement>('[role="dialog"]');
+          if (dialog) trapModalTabFocus(dialog, event, document.activeElement);
+          return;
+        }
+      }
+      if (event.key === 'Escape' && this.isDrawerOpen) {
         this.isDrawerOpen = false;
         void this.render();
       }
@@ -90,10 +131,30 @@ export class CodexPortalApp {
       void this.handleSubmit(event);
     });
 
+    this.initialization = this.initializeCharacterData();
     void this.render();
   }
 
+  private async initializeCharacterData(): Promise<void> {
+    const warnings: string[] = [];
+    try {
+      const notices = await migrateLegacyCharacterPayloads(this.store);
+      this.characterMigrationReasons = new Map(notices.map((notice) => [notice.characterId, notice.reason]));
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      warnings.push(`A migração de personagens não pôde ser concluída: ${detail}.`);
+    }
+    try {
+      await reconcileActiveCharacterSelections(this.store);
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      warnings.push(detail);
+    }
+    this.initializationWarning = warnings.length ? warnings.join(' ') : null;
+  }
+
   private async render(): Promise<void> {
+    if (this.initialization) await this.initialization;
     const route = parseHashRoute(window.location.hash);
     const session = await this.sessionService.getCurrentSession();
 
@@ -109,13 +170,17 @@ export class CodexPortalApp {
             activeContentTab: this.activeContentTab,
             isDrawerOpen: this.isDrawerOpen,
             activeModal: this.activeModal,
-            campaignFeedback: this.campaignFeedback
+            campaignFeedback: this.campaignFeedback,
+            characterMigrationReasons: this.characterMigrationReasons
           });
 
     this.root.innerHTML = `
       <div class="az-shell">
         ${this.renderTopbar(route)}
         <main class="az-main">
+          ${this.initializationWarning
+            ? `<div class="az-notice" role="alert">${escapeHtml(this.initializationWarning)}</div>`
+            : ''}
           ${mainContent}
         </main>
         <footer class="az-footer">
@@ -123,6 +188,21 @@ export class CodexPortalApp {
         </footer>
       </div>
     `;
+
+    if (this.activeModal !== null && this.modalInitialFocusPending) {
+      const dialog = this.root.querySelector<HTMLElement>('[role="dialog"]');
+      if (dialog) focusInitialModalElement(dialog);
+      this.modalInitialFocusPending = false;
+    }
+  }
+
+  private async closeActiveModal(): Promise<void> {
+    this.activeModal = null;
+    this.modalInitialFocusPending = false;
+    const returnTarget = this.modalFocusReturnTarget;
+    await this.render();
+    restoreModalTriggerFocus(this.root, returnTarget);
+    this.modalFocusReturnTarget = null;
   }
 
   private renderTopbar(route: PortalRoute): string {
@@ -170,8 +250,7 @@ export class CodexPortalApp {
     }
 
     if (rawTarget.matches('[data-action="close-modal-backdrop"]')) {
-      this.activeModal = null;
-      await this.render();
+      await this.closeActiveModal();
       return;
     }
 
@@ -205,7 +284,64 @@ export class CodexPortalApp {
       case 'inspect-character': {
         const characterId = actionEl.dataset['characterId'];
         if (characterId) {
+          this.campaignFeedback = null;
           this.activeModal = { kind: 'character', characterId };
+          this.modalInitialFocusPending = true;
+          this.modalFocusReturnTarget = { action: 'inspect-character', dataKey: 'characterId', value: characterId };
+          await this.render();
+        }
+        return;
+      }
+      case 'inspect-review-character': {
+        const campaignId = actionEl.dataset['campaignId'];
+        const characterId = actionEl.dataset['characterId'];
+        if (campaignId && characterId) {
+          this.campaignFeedback = null;
+          this.activeModal = { kind: 'review_character', campaignId, characterId };
+          this.modalInitialFocusPending = true;
+          this.modalFocusReturnTarget = {
+            action: 'inspect-review-character',
+            dataKey: 'characterId',
+            value: characterId
+          };
+          await this.render();
+        }
+        return;
+      }
+      case 'open-create-character': {
+        const campaignId = actionEl.dataset['campaignId'];
+        if (campaignId) {
+          this.campaignFeedback = null;
+          this.activeModal = { kind: 'create_character', campaignId };
+          this.modalInitialFocusPending = true;
+          this.modalFocusReturnTarget = { action: 'open-create-character', dataKey: 'campaignId', value: campaignId };
+          await this.render();
+        }
+        return;
+      }
+      case 'edit-character': {
+        const characterId = actionEl.dataset['characterId'];
+        if (characterId) {
+          this.campaignFeedback = null;
+          this.activeModal = { kind: 'edit_character', characterId };
+          this.modalInitialFocusPending = true;
+          this.modalFocusReturnTarget = { action: 'edit-character', dataKey: 'characterId', value: characterId };
+          await this.render();
+        }
+        return;
+      }
+      case 'add-character-skill': {
+        const form = actionEl.closest<HTMLFormElement>('form');
+        if (!form) return;
+        const values = this.readCharacterFormValues(form);
+        const skillRowCount = Number(form.dataset['skillRowCount'] ?? 1);
+        if (this.activeModal?.kind === 'create_character' || this.activeModal?.kind === 'edit_character') {
+          this.activeModal = {
+            ...this.activeModal,
+            values,
+            skillRowCount: (Number.isSafeInteger(skillRowCount) && skillRowCount > 0 ? skillRowCount : 1) + 1
+          };
+          this.modalInitialFocusPending = true;
           await this.render();
         }
         return;
@@ -231,10 +367,24 @@ export class CodexPortalApp {
         }
         return;
       }
+      case 'review-character': {
+        const campaignId = actionEl.dataset['campaignId'];
+        const characterId = actionEl.dataset['characterId'];
+        const decision = actionEl.dataset['decision'];
+        if (campaignId && characterId && (decision === 'approve' || decision === 'reject')) {
+          await this.runCampaignAction(
+            (user) => reviewCharacter(this.store, user, campaignId, characterId, decision),
+            decision === 'approve' ? 'Personagem aprovado.' : 'Revisão solicitada para o personagem.'
+          );
+        }
+        return;
+      }
       case 'inspect-campaign-permissions': {
         const campaignId = actionEl.dataset['campaignId'];
         if (campaignId) {
           this.activeModal = { kind: 'campaign_permissions', campaignId };
+          this.modalInitialFocusPending = true;
+          this.modalFocusReturnTarget = { action: 'inspect-campaign-permissions', dataKey: 'campaignId', value: campaignId };
           await this.render();
         }
         return;
@@ -273,8 +423,7 @@ export class CodexPortalApp {
         return;
       }
       case 'close-modal':
-        this.activeModal = null;
-        await this.render();
+        await this.closeActiveModal();
         return;
     }
   }
@@ -288,6 +437,8 @@ export class CodexPortalApp {
     const action = target.dataset['action'];
     if (action === 'switch-mock-user') {
       this.activeModal = null;
+      this.modalInitialFocusPending = false;
+      this.modalFocusReturnTarget = null;
       this.campaignFeedback = null;
       await this.sessionService.selectMockUser(target.value || null);
       await this.render();
@@ -307,6 +458,14 @@ export class CodexPortalApp {
     if (!action) return;
 
     event.preventDefault();
+    if (action === 'create-character') {
+      await this.submitCharacterCreation(form);
+      return;
+    }
+    if (action === 'update-character') {
+      await this.submitCharacterUpdate(form);
+      return;
+    }
     if (action === 'create-journal') {
       await this.submitJournal(form);
       return;
@@ -384,6 +543,111 @@ export class CodexPortalApp {
       updatedAt: now
     });
     await this.render();
+  }
+
+  private readCharacterFormValues(form: HTMLFormElement): CharacterFormValues {
+    const values: Record<string, string> = {};
+    new FormData(form).forEach((value, key) => {
+      if (typeof value === 'string') values[key] = value;
+    });
+    return values;
+  }
+
+  private async preserveCharacterFormState(
+    form: HTMLFormElement,
+    values: CharacterFormValues,
+    error?: string,
+    issues?: readonly { readonly path: string; readonly code: string; readonly message: string }[]
+  ): Promise<void> {
+    const skillRowCount = Number(form.dataset['skillRowCount'] ?? 1);
+    if (this.activeModal?.kind === 'create_character' || this.activeModal?.kind === 'edit_character') {
+      this.activeModal = {
+        ...this.activeModal,
+        values,
+        error: error ?? '',
+        issues: issues ?? [],
+        skillRowCount: Number.isSafeInteger(skillRowCount) && skillRowCount > 0 ? skillRowCount : 1
+      };
+      this.modalInitialFocusPending = true;
+      await this.render();
+    }
+  }
+
+  private async submitCharacterCreation(form: HTMLFormElement): Promise<void> {
+    const values = this.readCharacterFormValues(form);
+    const rowCount = Number(form.dataset['skillRowCount'] ?? 1);
+    try {
+      const campaignId = values['campaignId']?.trim() ?? '';
+      const campaign = campaignId ? await this.store.campaigns.getById(campaignId) : null;
+      if (!campaign) throw new Error('Selecione uma campanha válida.');
+      if (!supportsCharacterCreation(campaign.systemId)) {
+        throw new Error('Este sistema não possui um adaptador e formulário de criação compatíveis.');
+      }
+
+      const candidate = buildPf2eCharacterFormPayload(values, undefined, rowCount);
+      const validation = rpgSystemRegistry.validateCharacterPayload(campaign.systemId, candidate);
+      if (!validation.valid) {
+        await this.preserveCharacterFormState(form, values, undefined, validation.issues);
+        return;
+      }
+
+      const activeUser = (await this.sessionService.getCurrentSession()).activeUser;
+      if (!activeUser) throw new Error('Selecione um perfil ativo para criar personagens.');
+      const input: CreateCharacterInput = {
+        campaignId: campaign.id,
+        name: values['name'] ?? '',
+        concept: values['concept'] ?? '',
+        level: Number(values['level']),
+        visibility: (values['visibility'] ?? '') as CreateCharacterInput['visibility'],
+        systemData: toPf2ePayload(candidate)
+      };
+      const character = await createCharacter(this.store, activeUser, input);
+      const approvalLabel = character.approvalStatus === 'approved' ? 'aprovado automaticamente' : 'aguardando aprovação do Mestre';
+      this.campaignFeedback = { tone: 'success', message: `Personagem criado e ${approvalLabel}.` };
+      await this.closeActiveModal();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Não foi possível criar o personagem.';
+      await this.preserveCharacterFormState(form, values, message);
+    }
+  }
+
+  private async submitCharacterUpdate(form: HTMLFormElement): Promise<void> {
+    const values = this.readCharacterFormValues(form);
+    const rowCount = Number(form.dataset['skillRowCount'] ?? 1);
+    const characterId = form.dataset['characterId'];
+    const campaignId = form.dataset['campaignId'];
+    try {
+      if (!characterId || !campaignId) throw new Error('A ficha não está mais disponível para edição.');
+      const character = await this.store.characters.getById(characterId);
+      if (!character || character.campaignId !== campaignId) throw new Error('A ficha não está mais disponível nesta campanha.');
+
+      let systemData: ReturnType<typeof toPf2ePayload> | undefined;
+      if (form.dataset['systemEditable'] === 'true') {
+        const candidate = buildPf2eCharacterFormPayload(values, character.systemData, rowCount);
+        const validation = rpgSystemRegistry.validateCharacterPayload(character.systemId, candidate);
+        if (!validation.valid) {
+          await this.preserveCharacterFormState(form, values, undefined, validation.issues);
+          return;
+        }
+        systemData = toPf2ePayload(candidate);
+      }
+
+      const activeUser = (await this.sessionService.getCurrentSession()).activeUser;
+      if (!activeUser) throw new Error('Selecione um perfil ativo para editar personagens.');
+      const patch = buildCharacterUpdatePatch(values, character.systemData, systemData);
+      const updated = await updateCharacter(this.store, activeUser, campaignId, characterId, patch);
+      const statusLabel = {
+        draft: 'rascunho',
+        pending_approval: 'aguardando aprovação',
+        approved: 'aprovado',
+        revision_requested: 'com revisão solicitada'
+      }[updated.approvalStatus];
+      this.campaignFeedback = { tone: 'success', message: `Ficha atualizada. Status: ${statusLabel}.` };
+      await this.closeActiveModal();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Não foi possível salvar as alterações.';
+      await this.preserveCharacterFormState(form, values, message);
+    }
   }
 
   private async runCampaignAction(

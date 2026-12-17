@@ -195,3 +195,193 @@
 .az-campaign-feedback {
   justify-content: flex-start;
 }
+
+/* Character overview and structured sheet presentation. */
+.az-character-campaign-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--az-space-3);
+  padding: var(--az-space-4);
+  border: 1px solid var(--az-border-subtle);
+  border-left: 3px solid var(--az-gold-primary);
+  border-radius: var(--az-radius-lg);
+  background: var(--az-bg-surface);
+}
+
+.az-character-campaign-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--az-space-3);
+  padding-bottom: var(--az-space-3);
+  border-bottom: 1px solid var(--az-border-subtle);
+}
+
+.az-character-campaign-header h2 {
+  margin: 0;
+}
+
+.az-character-campaign-eyebrow {
+  margin: 0 0 var(--az-space-1);
+  color: var(--az-gold-primary);
+  font-size: var(--az-text-xs);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.az-character-campaign-cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--az-space-3);
+}
+
+.az-character-card-summary .az-rpg-stat-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+}
+
+.az-character-campaign-empty {
+  padding: var(--az-space-4);
+  border: 1px dashed var(--az-border-subtle);
+  border-radius: var(--az-radius-md);
+  background: var(--az-bg-inset);
+}
+
+.az-character-campaign-empty h3,
+.az-character-campaign-empty p {
+  margin: 0;
+}
+
+.az-character-campaign-empty p {
+  margin-top: var(--az-space-1);
+  color: var(--az-text-secondary);
+}
+
+.az-character-review-queue {
+  display: flex;
+  flex-direction: column;
+  gap: var(--az-space-2);
+  padding: var(--az-space-3);
+  border: 1px solid var(--az-border-subtle);
+  border-radius: var(--az-radius-md);
+  background: var(--az-bg-inset);
+}
+
+.az-character-review-queue h3 {
+  margin: 0;
+  font-family: var(--az-font-display);
+}
+
+.az-character-review-entry > div:first-child {
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+
+.az-character-review-entry .az-actions {
+  justify-content: flex-end;
+}
+
+.az-character-empty-action {
+  display: flex;
+  justify-content: center;
+  margin-top: calc(var(--az-space-4) * -1);
+}
+
+.az-character-sheet-overview {
+  padding-bottom: var(--az-space-2);
+  border-bottom: 1px solid var(--az-border-subtle);
+}
+
+.az-character-sheet-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--az-space-3);
+  padding: var(--az-space-4);
+  border: 1px solid var(--az-border-subtle);
+  border-radius: var(--az-radius-md);
+  background: var(--az-bg-elevated);
+}
+
+.az-character-sheet-section h3,
+.az-character-sheet-section h4 {
+  margin: 0;
+  font-family: var(--az-font-display);
+  color: var(--az-gold-light);
+}
+
+.az-character-sheet-section .az-list {
+  margin: 0;
+}
+
+.az-character-sheet-empty {
+  margin: 0;
+  color: var(--az-text-secondary);
+  font-size: var(--az-text-sm);
+}
+
+.az-character-sheet-notice {
+  display: block;
+}
+
+.az-character-form {
+  width: 100%;
+}
+
+.az-character-form-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--az-space-3);
+  padding: var(--az-space-4);
+  border: 1px solid var(--az-border-subtle);
+  border-radius: var(--az-radius-md);
+  background: var(--az-bg-elevated);
+}
+
+.az-character-form-section h3,
+.az-character-form-subsection h4 {
+  margin: 0;
+  color: var(--az-gold-light);
+  font-family: var(--az-font-display);
+}
+
+.az-character-form-section > p,
+.az-character-form-subsection > p {
+  margin: 0;
+  color: var(--az-text-secondary);
+  font-size: var(--az-text-sm);
+}
+
+.az-character-form-subsection {
+  display: flex;
+  flex-direction: column;
+  gap: var(--az-space-3);
+  padding-top: var(--az-space-3);
+  border-top: 1px solid var(--az-border-subtle);
+}
+
+.az-form-field-errors {
+  color: var(--az-status-caution);
+  font-size: var(--az-text-xs);
+}
+
+.az-form-field-errors p {
+  margin: 0;
+}
+
+.az-character-sheet-notice p {
+  margin: var(--az-space-1) 0 0;
+}
+
+@media (max-width: 640px) {
+  .az-character-campaign-group {
+    padding: var(--az-space-3);
+  }
+
+  .az-character-campaign-header {
+    align-items: flex-start;
+  }
+
+  .az-character-campaign-header .az-meta-row {
+    width: 100%;
+  }
+}

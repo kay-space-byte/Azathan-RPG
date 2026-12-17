@@ -89,19 +89,27 @@ export function renderCharacterCard(params: {
   readonly active: boolean;
   readonly canSelectActive: boolean;
   readonly canClearActive: boolean;
+  readonly showEditAction?: boolean;
+  readonly selectionNotice?: string;
+  readonly systemSummaryHtml?: string;
 }): string {
-  const { character, campaignTitle, systemLabel, editable, active, canSelectActive, canClearActive } = params;
+  const { character, campaignTitle, systemLabel, editable, active, canSelectActive, canClearActive, showEditAction = false, selectionNotice, systemSummaryHtml } = params;
   const stats = flattenCharacterSystemData(character.systemData.data);
 
-  const approvalTone =
-    character.approvalStatus === 'approved'
-      ? 'success'
-      : character.approvalStatus === 'pending_approval'
-        ? 'gold'
-        : 'caution';
+  const approvalPresentation = {
+    draft: { label: 'Rascunho', tone: 'neutral' as const },
+    pending_approval: { label: 'Aguardando aprovação', tone: 'gold' as const },
+    approved: { label: 'Aprovado', tone: 'success' as const },
+    revision_requested: { label: 'Revisão solicitada', tone: 'caution' as const }
+  }[character.approvalStatus];
+  const visibilityLabel = {
+    private: 'Privado',
+    gms_only: 'Somente Mestres',
+    campaign_party: 'Participantes'
+  }[character.visibility];
 
   return `
-    <article class="az-card az-character-card">
+    <article class="az-card az-character-card" aria-label="Ficha de ${escapeHtml(character.name)}">
       <div class="az-character-header">
         <div style="display: flex; gap: 0.85rem; align-items: center;">
           <div class="az-level-crest" title="Nível do personagem">
@@ -112,8 +120,8 @@ export function renderCharacterCard(params: {
             <div class="az-meta-row" style="margin-bottom: 0.2rem;">
               ${renderBadge(campaignTitle, 'blue')}
               ${renderBadge(systemLabel, 'neutral')}
-              ${renderBadge(character.approvalStatus, approvalTone)}
-              ${renderBadge(character.visibility, 'violet', 'eye')}
+              ${renderBadge(approvalPresentation.label, approvalPresentation.tone)}
+              ${renderBadge(visibilityLabel, 'violet', 'eye')}
               ${active ? renderBadge('Ativo nesta campanha', 'success', 'check') : ''}
             </div>
             <h2 style="margin-bottom: 0.15rem;">${escapeHtml(character.name)}</h2>
@@ -131,6 +139,14 @@ export function renderCharacterCard(params: {
             ${renderIcon('sword', 14)}
             <span>Inspecionar Ficha</span>
           </button>
+          ${showEditAction && editable ? `
+            <button
+              type="button"
+              class="az-btn az-btn--secondary az-btn--sm"
+              data-action="edit-character"
+              data-character-id="${escapeHtml(character.id)}"
+            >Editar ficha</button>
+          ` : ''}
           ${canSelectActive && !active ? `
             <button
               type="button"
@@ -140,7 +156,7 @@ export function renderCharacterCard(params: {
               data-character-id="${escapeHtml(character.id)}"
             >Ativar nesta campanha</button>
           ` : ''}
-          ${active && canClearActive ? `
+          ${canClearActive ? `
             <button
               type="button"
               class="az-btn az-btn--secondary az-btn--sm"
@@ -151,7 +167,9 @@ export function renderCharacterCard(params: {
         </div>
       </div>
 
-      ${renderStatGrid(stats)}
+      ${selectionNotice ? `<div class="az-notice" role="status">${renderBadge(active ? 'Seleção indisponível' : 'Seleção bloqueada', 'caution')}<span>${escapeHtml(selectionNotice)}</span></div>` : ''}
+
+      ${systemSummaryHtml ?? renderStatGrid(stats)}
 
       <div class="az-meta-row" style="margin-bottom: 0;">
         ${renderBadge(`Autoridade: Portal`, 'gold', 'shield')}
